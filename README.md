@@ -1,71 +1,84 @@
-# MediAtlas Pro 6.0 · 3D Human Anatomy, Primary Care & Oncology Atlas
+# MediAtlas Pro 8.1 · Clinical, Geospatial & Actuarial Edition
 
-Interactive, zero-dependency, bilingual (**繁體中文 / English**) clinical reference web application combining a **Multi-Plane 3D Anatomical Studio**, **Regional Cross-Section Cutaways**, **Primary Care & Targeted Pharmacotherapy with Renal & DDI Checking**, **HK/WHO Oncology & Mortality Analytics**, **Hospital SOPC Wait-Time Benchmarks**, and **Interactive Bedside Calculators**.
+An interactive bilingual (**繁體中文 / English**) clinical anatomy, pharmacology, epidemiology, public hospital analytics, and critical-illness reference web application.
 
-## Key Upgrades in v6.0
-
-1. **Multi-Plane 3D Anatomical Stage & Regional Cutaways**
-   - **4 Z-Separated 3D SVG Planes** (`Skeleton`, `Arterial/Venous Vessels`, `Viscera`, `Striated Musculature`) with interactive drag-to-orbit (`-38°` to `+38°`), zoom (`80%–220%`), muscle cutaway slider (`0%–100%`), and **3D Exploded Plane View**.
-   - **9 High-Definition Regional Cross-Sections** (`Skeleton & Spine`, `Muscles`, `Brain & CNS`, `Heart & Coronary Vessels`, `GI & Viscera`, `Pelvis & GU`, `Ear & ENT`, `Hand & Carpal Tunnel`, `Foot & Plantar Fascia`) with numbered anatomical substructures.
-   - Complete 19-region coverage (including Deltoid/Biceps and Gastrocnemius/Achilles profiles and dynamic organ-system badges).
-
-2. **Expanded Pharmacotherapy & Drug-Drug Interaction (DDI) Engine**
-   - **35 Medications** across `OTC`, `Rx`, and `Targeted / Immunotherapy` with live **CrCl Renal Dose Adjustment** badges linked to the Cockcroft-Gault calculator.
-   - **14+ Pairwise & Dynamic Class Interaction Rules** (including COX-1 Aspirin–Ibuprofen antagonism, duplicate NSAIDs, duplicate cold-remedy Paracetamol, sympathomimetic BP antagonism, orthostatic hypotension, and dynamic Diosmectite oral adsorption spacing alerts) plus 1-click clipboard export.
-   - **Global Instant Search (`/`)** across anatomical structures, symptoms, drugs, and malignancies.
-
-3. **Epidemiology, Oncology & Hospital Benchmarks**
-   - **Sortable Classified Cancer Mortality Table** (sort by Deaths, Share %, ASMR, or 5-Year Relative Survival) with visual survival bars.
-   - **HK CHP vs. WHO Global Top Killers** single-region breakdown (with combined sex & age weighting) + new **Side-by-Side Rank Comparison** view.
-   - **Bilingual HK Hospital Authority (7 Clusters) & Global Systems** bed occupancy and SOPC wait-time tracker.
-
-4. **Interactive Bedside Clinical Calculators**
-   - **Mosteller BSA & WHO Asian BMI** with live classification tags.
-   - **Cockcroft-Gault CrCl** with live KDIGO staging and automatic renal-caution drug flagging.
-   - **Interactive qSOFA Sepsis Score** & **CURB-65 Community-Acquired Pneumonia Severity Score**.
-
-5. **Zero External Runtime CDNs**
-   - Built with bespoke Vanilla CSS and crisp inline SVG iconography (no `cdn.tailwindcss.com` JIT compiler overhead or external icon font dependencies), ensuring instant load times, offline reliability, and clean Studio Light & Dark themes.
-
-## Deploying to GitHub Pages
-
-This repository includes [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and [`.nojekyll`](.nojekyll) for automatic GitHub Pages deployment:
-
-1. Push the `main` branch to a GitHub repository:
-   ```bash
-   git remote add origin https://github.com/<YOUR_USERNAME>/mediatlas-pro.git
-   git push -u origin main
-   ```
-2. In your GitHub repository, go to **Settings → Pages → Build and deployment**, and set **Source** to **GitHub Actions** (or **Deploy from a branch → `main` / `(root)`**).
-3. Your live site will publish automatically at `https://<YOUR_USERNAME>.github.io/mediatlas-pro/`.
+> **Clinical-Use Notice**: Educational and clinical reference only. Not a medical device and not a substitute for professional medical judgement, official product labelling, or individual insurance policy terms.
 
 ---
 
-> **Clinical Disclaimer:** For medical education and clinical reference only. Always consult a licensed physician or registered pharmacist before initiating, modifying, or discontinuing any medication.
+## Key Modules
+
+1. **3D Multi-Plane Real Anatomy & Primary Care Pharmacology (`1. 3D解剖與全科配藥`)**
+   - **Real Medical-Textbook Plates (`assets/*.webp`)**: Multi-plane 3D studio using transparent high-resolution anatomical plates for Anterior/Posterior Muscles, Internal Visceral Organs, and Skeleton, with drag-to-orbit, 0–100% muscle cutaway opacity slider, 3D exploded planes, orientation markers (`S/I`, patient `R/L`), and optional **Anatomical Disease Burden Overlay**.
+   - **9-System Regional Close-Ups**: Realistic plates for Spine, Muscles, Brain, Heart, Thorax/Abdomen, Urinary/Pelvis, ENT/Ear, Hand/Wrist, and Foot/Ankle with pixel-calibrated `01–05` numbered anatomical callouts.
+   - **Per-Organ Clinical Panel**: ICD-10 (WHO) codes, recommended work-up, referral & red-flag triggers, linked **HKFI 2026 Critical Illnesses**, 30 symptoms, and 35 OTC / Rx / Oncology drug monographs (MOA, dosing, renal CrCl cutoffs, pregnancy, hepatic impairment, monitoring) plus a live **Drug-Drug Interaction (DDI) Checker**.
+
+2. **Oncology & Cancer Mortality (`2. 腫瘤與癌症死亡率`)**
+   - **Anatomical Cancer Burden Heatmap**: Visualizes organ-by-organ cancer mortality/incidence proportions directly on the real human organs plate (HK & Global toggle, clickable to open cancer monographs).
+   - **Interactive Real Map Dashboard**: Leaflet + Esri World Street Map covering 9 WHO/GLOBOCAN global regions and 7 Hong Kong catchment zones.
+   - **Sortable Cancer Table & 2015–2024 Multi-Year Trends**: Filterable by region, organ system, sex, and age group.
+
+3. **Global & Hong Kong Leading Causes of Death (`3. 全球及香港死因`)**
+   - **Anatomical All-Cause Disease Burden Map**: Maps respiratory, cardiovascular, cerebrovascular, digestive/hepatobiliary, and renal disease mortality shares directly onto the real human anatomy plate (HK vs Global).
+   - **Real Geospatial Map Dashboard**, HK vs Global side-by-side comparison, and **2015–2024 Multi-Year Mortality Trends**.
+
+4. **Hong Kong Hospital Authority (HA) Analytics (`4. 醫院床位與輪候`)**
+   - **Real Hong Kong 20-Hospital Leaflet Map Dashboard**: Plots 20 public hospitals across 7 HA clusters at real GPS coordinates, color-coded by Medical Inpatient Occupancy, Winter Surge Peak, or SOPC Stable Wait.
+   - **Region → Cluster → Hospital Drill-Down**: Official HA Open Data (`01 Oct 2025 – 30 Sep 2026`) across all **8 specialties** (Medicine, Surgery, ENT, Eye, Orthopaedics, Gynaecology, Paediatrics, Psychiatry), expanding into 20 hospitals with bed counts, occupancy, and A&E status.
+   - **2019–2026 Multi-Year Trends**: Medicine SOPC median wait (weeks) and inpatient occupancy (C&SD Table 930-92087) plus international healthcare benchmarks.
+
+5. **Triage & Validated Clinical Calculators (`5. 急症與臨床計算器`)**
+   - Red-flag triage protocols + interactive calculators: **BMI (WHO Asian) & Mosteller BSA**, **Cockcroft-Gault CrCl** (with automated renal drug-adjustment flags), **CKD-EPI 2021 eGFR** (KDIGO G1–G5), **qSOFA**, **CURB-65**, **CHA₂DS₂-VASc**, **HAS-BLED**, **Wells (PE)**, and **Child-Pugh**.
+
+6. **Insurance Critical Illness Classification (`6. 保險危疾分類`)**
+   - Aligned with **HKFI Standardized Critical Illness Definitions (effective 1 Sep 2026 — 16 Major + 5 Minor/Early-Stage conditions)**.
+   - Visual **Claims Composition Donut Chart**, **Major vs Early-Stage Payout Comparison**, **Interactive Anatomical CI Body Map**, **2018–2025 Claims Share Trend**, and bidirectional deep-links to organs, oncology stats, and clinical calculators.
+
+---
+
+## Project Structure
+
+```text
+mediatlas-pro/
+├── index.html                  # Complete application (HTML/CSS/JS)
+├── assets/                     # 14 transparent WebP real anatomical plates (~370 KB total)
+│   ├── muscles_front.webp
+│   ├── muscles_back.webp
+│   ├── organs_front.webp
+│   ├── organs_back.webp
+│   ├── skeleton_front.webp
+│   └── tile_*.webp             # 9 regional system plates
+├── .nojekyll                   # Disables Jekyll processing on GitHub Pages
+├── .github/workflows/deploy.yml# Automated GitHub Pages deployment workflow
+└── README.md
+```
+
+## Deploy to GitHub Pages
+
+1. Push this directory (including `assets/` and `.github/workflows/deploy.yml`) to a GitHub repository on branch `main`:
+   ```bash
+   git init -b main
+   git add .
+   git commit -m "Deploy MediAtlas Pro 8.0"
+   git remote add origin https://github.com/<username>/mediatlas-pro.git
+   git push -u origin main
+   ```
+2. In GitHub **Settings → Pages**, set **Source** to **GitHub Actions** (or `Deploy from a branch` → `main` / `(root)`).
+3. Access your live site at `https://<username>.github.io/mediatlas-pro/`.
+
+## Primary Data Sources
+- **Hospital Authority Hong Kong (HA Open Data)**: SOPC New Case Waiting Times (`01 Oct 2025 – 30 Sep 2026`, `data.gov.hk`) & LegCo / HA surge bulletins.
+- **Census and Statistics Department (C&SD), HKSAR**: Table `930-92087` Inpatient Services.
+- **Hong Kong Cancer Registry & Department of Health / CHP**: Annual cancer & mortality statistics.
+- **WHO Global Health Estimates & IARC GLOBOCAN**.
+- **Hong Kong Federation of Insurers (HKFI)**: Best Practice on Standardization of Critical Illness Definitions (2026).
+- **Leaflet + Esri World Street Map**: Interactive geographic basemaps.
 
 
-## v6.1 · Clinical Edition
-- Per-organ ICD-10 codes, recommended work-up and referral / red-flag triggers
-- Drug monographs extended with pregnancy, hepatic impairment and monitoring notes
-- Validated scores: CHA₂DS₂-VASc, HAS-BLED, Wells (PE), Child-Pugh; CKD-EPI 2021 eGFR with KDIGO staging
-- Anatomical orientation tags (S/I, patient R/L) and plane/schematic annotation
-- Structure labels on the 3D stage and numbered sub-structure labels on regional close-ups
-- References, clinical-use notice, version date and print stylesheet
-
-
-## v7.0 · Clinical & Actuarial Edition
-- **Real Anatomical Plates (Multi-Plane 3D Studio)**: Transparent medical-textbook WebP plates (`assets/*.webp`) for anterior/posterior muscles, internal organs, and skeleton with interactive hotspot pins, leader labels, cutaway opacity, and 3D exploded planes (plus vector schematic toggle).
-- **HK Hospital Authority (HA) Region → Cluster → Hospital Drill-Down**: Official HA Open Data (01 Oct 2025 – 30 Sep 2026) across all 8 specialties, expanding all 7 clusters into 18 public hospitals with district, bed counts, medical occupancy, and A&E status.
-- **HKFI 2026 Standardized Critical Illness Classification**: Dedicated Tab 6 covering 16 Major + 5 Minor/Early-stage critical illnesses with claim triggers, ICD-10 mapping, actuarial claims trend, and bidirectional deep-links to Anatomy organs, Oncology, and Clinical Calculators.
-- **Multi-Year Trend Charts**: Interactive SVG trend charts across Oncology (2015–2024), HK Leading Causes of Death (2015–2024), HA SOPC Wait & Inpatient Occupancy (2019–2026, C&SD Table 930-92087), and Critical Illness Claims (2018–2025).
-
-
-## v7.1 · Geospatial & Real Tile Plates Edition
-- **9-System Realistic Atlas Tiles & Regional Close-ups**: Replaced all 9 cartoonish SVG module icons (`assets/tile_*.webp`) and regional cutaway illustrations with realistic medical-textbook plates + numbered sub-structure callouts.
-- **Hong Kong Public Hospitals Map Dashboard**: Interactive Hong Kong geographic SVG map plotting 20 HA hospitals across 7 clusters with color-coded occupancy/winter-surge/SOPC-wait metrics and live Hospital Intelligence Card.
-- **Hong Kong & Global Epidemiological Map Dashboards**: Dual-mode World (9 WHO/GLOBOCAN regions) & Hong Kong (7 catchment zones) interactive maps integrated into both Oncology and Top Killers modules.
-
-
-## v7.2 · Calibrated Regional Pins & Real Leaflet Maps
-- **Pixel-Calibrated Regional Callouts**: Recalibrated all 45 numbered anatomical callout pins (9 realistic regional plates × 5 landmarks) directly against the realistic plates, with zoom containment so zoomed diagrams never cover sub-structure chips.
-- **Real Interactive Leaflet Maps**: Upgraded all three Map Dashboards (HK 20 Public Hospitals, Global WHO/GLOBOCAN Regions, and HK 7 Catchment Zones) to real interactive Leaflet maps powered by Esri World Street Map tiles (with dark-mode tile adaptation and real GPS coordinates).
+## Real-Time Auto-Update Architecture (v8.1)
+- **Direct Client-Side Live Fetch (Every 15 Minutes + Manual `↻` Sync)**:
+  - **HA Live A&E Waiting Time v2** (`https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json`): Real-time Cat 1 / Cat 2 / Cat 3 (50th & 95th pct) / Cat 4–5 waiting times across all 18 public A&E hospitals, powering the live Hong Kong Leaflet map, KPI card, and 20-hospital table.
+  - **HA Official SOPC New Case Waiting Times** (`https://www.ha.org.hk/opendata/sop/sop-waiting-time-en.json`): Auto-syncs all 8 specialties × 7 clusters whenever HA publishes a new reporting period.
+- **Automated GitHub Actions Data Pipeline (`.github/workflows/update-data.yml`)**:
+  - Scheduled cron job (`every 6 hours` + `workflow_dispatch`) runs `scripts/fetch_live_data.py` to refresh `data/live-data.json` as an always-fresh zero-latency fallback snapshot.
+- **Registry Cadence Note**: Cancer mortality (HK Cancer Registry), all-cause mortality (Dept of Health / WHO), inpatient occupancy (C&SD Table 930-92087), and HKFI Critical Illness definitions are officially published quarterly/annually by their respective authorities rather than per-minute streams.
