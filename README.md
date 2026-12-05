@@ -64,3 +64,8 @@ This repository includes [`.github/workflows/deploy.yml`](.github/workflows/depl
 - **9-System Realistic Atlas Tiles & Regional Close-ups**: Replaced all 9 cartoonish SVG module icons (`assets/tile_*.webp`) and regional cutaway illustrations with realistic medical-textbook plates + numbered sub-structure callouts.
 - **Hong Kong Public Hospitals Map Dashboard**: Interactive Hong Kong geographic SVG map plotting 20 HA hospitals across 7 clusters with color-coded occupancy/winter-surge/SOPC-wait metrics and live Hospital Intelligence Card.
 - **Hong Kong & Global Epidemiological Map Dashboards**: Dual-mode World (9 WHO/GLOBOCAN regions) & Hong Kong (7 catchment zones) interactive maps integrated into both Oncology and Top Killers modules.
+
+
+## v7.2 · Calibrated Regional Pins & Real Leaflet Maps
+- **Pixel-Calibrated Regional Callouts**: Recalibrated all 45 numbered anatomical callout pins (9 realistic regional plates × 5 landmarks) directly against the realistic plates, with zoom containment so zoomed diagrams never cover sub-structure chips.
+- **Real Interactive Leaflet Maps**: Upgraded all three Map Dashboards (HK 20 Public Hospitals, Global WHO/GLOBOCAN Regions, and HK 7 Catchment Zones) to real interactive Leaflet maps powered by Esri World Street Map tiles (with dark-mode tile adaptation and real GPS coordinates).

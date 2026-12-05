@@ -1011,7 +1011,16 @@
     .map-dash-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: stretch; }
     @media (min-width: 960px) { .map-dash-grid { grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); } }
     .map-canvas-box { background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: 0.95rem; padding: 0.75rem; display: flex; flex-direction: column; justify-content: center; }
+  
+    /* ===== v7.2 real Leaflet maps & zoom containment ===== */
+    .leaflet-real-map { width: 100%; height: 370px; border-radius: 0.75rem; z-index: 1; border: 1px solid var(--border-subtle); }
+    .leaflet-container { font-family: 'Inter', system-ui, 'Noto Sans TC', sans-serif; }
+    html[data-theme="dark"] .leaflet-tile-pane { filter: invert(96%) hue-rotate(180deg) brightness(90%) contrast(92%); }
+    #regionalStageWrap { overflow: hidden; }
+    #regionalSvgContainer { transform-origin: center center; transition: transform 0.2s ease; }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body>
 
@@ -5771,6 +5780,282 @@ bootstrapV7 = function () {
   if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO71_VERSION}`;
   const ft = document.getElementById('footTools');
   if (ft && ft.firstElementChild) ft.firstElementChild.textContent = `v${PRO71_VERSION} · ${T('覆核', 'Reviewed')} ${PRO7_DATE}`;
+};
+
+</script>
+<script>
+/* ==========================================================================
+   MEDIATLAS PRO 7.2 · CALIBRATED REGIONAL PINS + REAL LEAFLET MAPS
+   1. Exact 45-pin calibration on all 9 realistic regional plates
+   2. Real interactive Leaflet maps (CartoDB Voyager / Dark Matter tiles)
+      for HK 20 Public Hospitals, Global Epidemiology, and HK 7 Catchment Zones
+   ========================================================================== */
+const PRO72_VERSION = '7.2';
+
+/* ---------- 1. EXACT CALIBRATED PIN COORDINATES FOR REALISTIC PLATES ---------- */
+const PLATE_REGIONAL_MARKS = {
+  tile_skeleton: [[130, 82], [130, 152], [130, 186], [130, 212], [156, 224]],
+  tile_muscles:  [[106, 122], [72, 114], [130, 174], [146, 162], [160, 98]],
+  tile_brain:    [[98, 56], [128, 92], [122, 116], [182, 166], [144, 196]],
+  tile_heart:    [[138, 60], [92, 68], [172, 162], [150, 178], [130, 116]],
+  tile_organs:   [[134, 96], [108, 116], [148, 120], [138, 132], [130, 162]],
+  tile_pelvis:   [[176, 76], [106, 134], [130, 194], [130, 222], [130, 240]],
+  tile_ent:      [[104, 130], [136, 118], [160, 96], [188, 126], [182, 172]],
+  tile_hand:     [[114, 102], [86, 68], [132, 148], [104, 48], [174, 196]],
+  tile_foot:     [[58, 148], [116, 200], [94, 144], [196, 202], [88, 116]]
+};
+
+annotateRegionalSvg = function (tile, subs) {
+  const isVec = state.stageStyle === 'vector';
+  const marks = isVec ? REGIONAL_MARKS[tile.id] : (PLATE_REGIONAL_MARKS[tile.id] || REGIONAL_MARKS[tile.id]);
+  if (!marks) return tile.regionalSvg;
+
+  const items = marks.map((m, i) => ({
+    i, ax: m[0], ay: m[1],
+    side: m[0] < 126 ? 'L' : (m[0] > 134 ? 'R' : (i % 2 ? 'R' : 'L'))
+  }));
+  ['L', 'R'].forEach(side => {
+    let last = 12;
+    items.filter(o => o.side === side).sort((a, b) => a.ay - b.ay).forEach(o => {
+      o.ly = Math.max(o.ay, last + 34);
+      last = o.ly;
+    });
+    // Clamp bottom if pushed past 244
+    const arr = items.filter(o => o.side === side).sort((a, b) => a.ay - b.ay);
+    if (arr.length && arr[arr.length - 1].ly > 246) {
+      const shift = arr[arr.length - 1].ly - 246;
+      arr.forEach(o => { o.ly = Math.max(16, o.ly - shift); });
+    }
+  });
+
+  const wrap = (t) => {
+    const cjk = /[\u3000-\u9fff]/.test(t);
+    const lines = [];
+    if (cjk) { for (let i = 0; i < t.length && lines.length < 2; i += 7) lines.push(t.slice(i, i + 7)); }
+    else {
+      let cur = '';
+      t.split(' ').forEach(w => {
+        if ((cur + ' ' + w).trim().length > 14 && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim();
+      });
+      if (cur) lines.push(cur);
+    }
+    if (lines.length > 2) { lines.length = 2; lines[1] += '…'; }
+    return lines;
+  };
+
+  const parts = items.map(o => {
+    const raw = subs[o.i] || '';
+    const name = raw.split(/\s*[（(]/)[0];
+    const lx = o.side === 'L' ? 4 : 256;
+    const tx = o.side === 'L' ? -2 : 262;
+    const anchor = o.side === 'L' ? 'end' : 'start';
+    const tspans = wrap(name).map((ln, k) => `<tspan x="${tx}" dy="${k ? 11 : 0}">${ln}</tspan>`).join('');
+    return `<g class="reg-mark">
+      <polyline points="${o.ax},${o.ay} ${lx},${o.ly}" class="reg-mark-line"/>
+      <circle cx="${o.ax}" cy="${o.ay}" r="7.5" class="reg-mark-badge"/>
+      <text x="${o.ax}" y="${o.ay + 3.2}" text-anchor="middle" class="reg-mark-num">${o.i + 1}</text>
+      <text x="${tx}" y="${o.ly - 2}" text-anchor="${anchor}" class="reg-mark-text">${tspans}</text>
+    </g>`;
+  }).join('');
+
+  if (isVec) {
+    return tile.regionalSvg.replace('viewBox="0 0 260 260"', 'viewBox="-78 0 416 260"').replace(/<\/svg>\s*$/, parts + '</svg>');
+  }
+  return `<svg viewBox="-78 0 416 260" style="width:100%;height:auto;overflow:visible;">
+    <image href="./assets/${tile.id}.webp" x="8" y="8" width="244" height="244" preserveAspectRatio="xMidYMid meet"/>
+    ${parts}
+  </svg>`;
+};
+
+/* ---------- 2. REAL LEAFLET MAPS (HONG KONG HOSPITALS + WORLD / HK EPIDEMIOLOGY) ---------- */
+const HA_HOSP_LATLON = {
+  PYNEH: [22.2695, 114.2361], RTSKH: [22.2758, 114.1753], SJH:   [22.2081, 114.0315],
+  QMH:   [22.2704, 114.1312], TWH:   [22.2849, 114.1460],
+  QEH:   [22.3089, 114.1751], KWH:   [22.3150, 114.1722], HKCH:  [22.3153, 114.2102],
+  UCH:   [22.3228, 114.2279], TKOH:  [22.3183, 114.2702],
+  PMH:   [22.3401, 114.1347], CMC:   [22.3408, 114.1524], YCH:   [22.3694, 114.1194], NLTH: [22.2820, 113.9390],
+  PWH:   [22.3799, 114.2016], AHNH:  [22.4586, 114.1746], NDH:   [22.4968, 114.1246],
+  TMH:   [22.4071, 113.9762], POH:   [22.4452, 114.0416], TSWH:  [22.4585, 113.9958]
+};
+
+const WORLD_LATLON = {
+  na: [42.0, -100.0], sa: [-15.0, -60.0], eu: [50.0, 12.0], af: [4.0, 20.0],
+  me: [24.0, 68.0], ea: [36.0, 116.0], hk: [22.32, 114.17], sea: [10.0, 108.0], oc: [-26.0, 136.0]
+};
+
+const HK_ZONE_LATLON = {
+  hk_e: [22.274, 114.224], hk_w: [22.275, 114.142], kln_c: [22.318, 114.182],
+  kln_e: [22.318, 114.244], kln_w: [22.348, 114.132], nt_e: [22.418, 114.198], nt_w: [22.425, 114.005]
+};
+
+const _L_MAPS = {}; // key -> { map, tileLayer, markersLayer }
+
+function getTileUrl() {
+  return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+}
+
+function mountLeafletMap(key, elId, center, zoom) {
+  const el = document.getElementById(elId);
+  if (!el || typeof L === 'undefined') return null;
+  if (_L_MAPS[key]) {
+    try { _L_MAPS[key].map.remove(); } catch (e) {}
+    delete _L_MAPS[key];
+  }
+  const map = L.map(el, { center, zoom, zoomControl: true, scrollWheelZoom: false, attributionControl: true });
+  const tileLayer = L.tileLayer(getTileUrl(), {
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap',
+    maxZoom: 18
+  }).addTo(map);
+  const markersLayer = L.layerGroup().addTo(map);
+  _L_MAPS[key] = { map, tileLayer, markersLayer };
+  setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 120);
+  return _L_MAPS[key];
+}
+
+function refreshAllLeafletThemes() {
+  const url = getTileUrl();
+  Object.values(_L_MAPS).forEach(entry => {
+    try { entry.tileLayer.setUrl(url); } catch (e) {}
+  });
+}
+
+function invalidateAllLeafletMaps() {
+  setTimeout(() => {
+    Object.values(_L_MAPS).forEach(entry => {
+      try { entry.map.invalidateSize(); } catch (e) {}
+    });
+  }, 80);
+}
+
+/* Override HK Hospital Map Dashboard to use real Leaflet map */
+const _origRenderHaMap72 = renderHaMapDashboard;
+renderHaMapDashboard = function () {
+  _origRenderHaMap72();
+  if (state.hospReg !== 'hk' || typeof L === 'undefined') return;
+  const box = document.querySelector('#haMapDashboard .map-canvas-box');
+  if (!box) return;
+  const legend = box.lastElementChild ? box.lastElementChild.outerHTML : '';
+  box.innerHTML = `<div id="haLeafletMap" class="leaflet-real-map"></div>${legend}`;
+
+  const inst = mountLeafletMap('ha', 'haLeafletMap', [22.345, 114.135], 11);
+  if (!inst) return;
+  const spObj = HA_SOPC_OFFICIAL[state.haSpec] || HA_SOPC_OFFICIAL.Medicine;
+
+  HA_CLUSTERS_DETAIL.forEach(c => {
+    const w = spObj.clusters[c.code];
+    c.hospitals.forEach(h => {
+      const ll = HA_HOSP_LATLON[h.code];
+      if (!ll) return;
+      const sel = state.haSelectedHosp === h.code;
+      const val = state.haMapMetric === 'occ' ? h.medOcc : (state.haMapMetric === 'peak' ? h.peakOcc : (h.sopc ? w.m : 0));
+      const col = state.haMapMetric === 'wait'
+        ? (val >= 45 ? '#e11d48' : (val >= 30 ? '#d97706' : '#059669'))
+        : (val >= 100 ? '#e11d48' : (val >= 90 ? '#d97706' : '#059669'));
+      const rad = Math.max(7, Math.min(14, 6 + h.beds / 280));
+      const m = L.circleMarker(ll, {
+        radius: rad,
+        color: sel ? '#0f172a' : '#ffffff',
+        weight: sel ? 3 : 2,
+        fillColor: col,
+        fillOpacity: 0.9
+      }).addTo(inst.markersLayer);
+      m.bindTooltip(`<strong>${h.code}</strong> · ${T(h.zh, h.en)}<br/>${T('病床', 'Beds')}: ${h.beds.toLocaleString()} · ${T('內科佔用', 'Med Occ')}: ~${h.medOcc}% · ${T('高峰', 'Surge')}: ${h.peakOcc}% · SOPC: ${h.sopc ? w.m + T('週', 'w') : '—'}`, { direction: 'top', offset: [0, -6] });
+      m.on('click', () => {
+        state.haSelectedHosp = h.code;
+        state.haExpanded[c.code] = true;
+        renderHaMapDashboard();
+      });
+    });
+  });
+};
+
+/* Override World / HK Epidemiological Map Dashboard to use real Leaflet maps */
+const _origRenderEpiMap72 = renderEpiMapInto;
+renderEpiMapInto = function (containerId, mode) {
+  _origRenderEpiMap72(containerId, mode);
+  if (typeof L === 'undefined') return;
+  const host = document.getElementById(containerId);
+  const box = host?.querySelector('.map-canvas-box');
+  if (!box) return;
+  const caption = box.lastElementChild ? box.lastElementChild.outerHTML : '';
+  const mapDomId = `${containerId}_leaflet`;
+  box.innerHTML = `<div id="${mapDomId}" class="leaflet-real-map"></div>${caption}`;
+
+  const isWorld = state.epiMapScope === 'world';
+  const inst = mountLeafletMap(containerId, mapDomId, isWorld ? [22, 32] : [22.345, 114.135], isWorld ? 2 : 11);
+  if (!inst) return;
+
+  if (isWorld) {
+    WORLD_REGIONS.forEach(r => {
+      const ll = WORLD_LATLON[r.id];
+      if (!ll) return;
+      const sel = state.epiWorldSel === r.id;
+      const val = mode === 'onco' ? r.caAsmr : r.cvdPct;
+      const col = r.id === 'hk' ? '#0284c7' : (mode === 'onco' ? (val >= 100 ? '#e11d48' : (val >= 85 ? '#d97706' : '#059669')) : (val >= 32 ? '#e11d48' : (val >= 25 ? '#d97706' : '#059669')));
+      const rad = r.id === 'hk' ? 10 : (mode === 'onco' ? Math.max(8, val / 8.5) : Math.max(8, val / 2.8));
+      const m = L.circleMarker(ll, {
+        radius: rad,
+        color: sel ? '#0f172a' : '#ffffff',
+        weight: sel ? 3 : 2,
+        fillColor: col,
+        fillOpacity: 0.88
+      }).addTo(inst.markersLayer);
+      m.bindTooltip(`<strong>${T(r.zh, r.en)}</strong><br/>${mode === 'onco' ? `ASMR: ${r.caAsmr}/100k · ${T('年度癌症死亡', 'Deaths')}: ${r.caDeaths}` : `${T('心血管', 'CVD')}: ${r.cvdPct}% · ${T('癌症', 'Cancer')}: ${r.caPct}%`}`, { direction: 'top' });
+      m.on('click', () => {
+        state.epiWorldSel = r.id;
+        renderAllEpiMaps();
+      });
+    });
+  } else {
+    HK_EPI_ZONES.forEach(z => {
+      const ll = HK_ZONE_LATLON[z.id];
+      if (!ll) return;
+      const sel = state.epiHkSel === z.id;
+      const eNum = parseFloat(z.elder);
+      const col = eNum >= 23.5 ? '#e11d48' : (eNum >= 21.5 ? '#d97706' : '#0284c7');
+      const rad = Math.max(11, eNum * 0.65);
+      const m = L.circleMarker(ll, {
+        radius: rad,
+        color: sel ? '#0f172a' : '#ffffff',
+        weight: sel ? 3 : 2,
+        fillColor: col,
+        fillOpacity: 0.86
+      }).addTo(inst.markersLayer);
+      m.bindTooltip(`<strong>${T(z.zh, z.en)}</strong><br/>${T('人口', 'Pop')}: ${z.pop} · 65+: ${z.elder}<br/>${T('癌症推算', 'Est. Cancer')}: ${z.caEst}/yr`, { direction: 'top' });
+      m.on('click', () => {
+        state.epiHkSel = z.id;
+        renderAllEpiMaps();
+      });
+    });
+  }
+};
+
+/* Keep Leaflet maps crisp on tab switch & theme switch */
+const _origSwitchTab72 = switchTab;
+switchTab = function (tabId) {
+  _origSwitchTab72(tabId);
+  if (tabId === 'hospitals') { renderHaMapDashboard(); invalidateAllLeafletMaps(); }
+  if (tabId === 'oncology' || tabId === 'topkillers') { renderAllEpiMaps(); invalidateAllLeafletMaps(); }
+};
+
+const _origToggleTheme72 = toggleTheme;
+toggleTheme = function () {
+  _origToggleTheme72();
+  refreshAllLeafletThemes();
+};
+
+const _origBootstrapV72 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV72();
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO72_VERSION} · CLINICAL & REAL-MAP EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO72_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO72_VERSION} · Clinical & Real-Map Edition`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO72_VERSION}`;
+  const ft = document.getElementById('footTools');
+  if (ft && ft.firstElementChild) ft.firstElementChild.textContent = `v${PRO72_VERSION} · ${T('覆核', 'Reviewed')} ${PRO7_DATE}`;
 };
 
 </script>
