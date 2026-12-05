@@ -58,3 +58,9 @@ This repository includes [`.github/workflows/deploy.yml`](.github/workflows/depl
 - **HK Hospital Authority (HA) Region → Cluster → Hospital Drill-Down**: Official HA Open Data (01 Oct 2025 – 30 Sep 2026) across all 8 specialties, expanding all 7 clusters into 18 public hospitals with district, bed counts, medical occupancy, and A&E status.
 - **HKFI 2026 Standardized Critical Illness Classification**: Dedicated Tab 6 covering 16 Major + 5 Minor/Early-stage critical illnesses with claim triggers, ICD-10 mapping, actuarial claims trend, and bidirectional deep-links to Anatomy organs, Oncology, and Clinical Calculators.
 - **Multi-Year Trend Charts**: Interactive SVG trend charts across Oncology (2015–2024), HK Leading Causes of Death (2015–2024), HA SOPC Wait & Inpatient Occupancy (2019–2026, C&SD Table 930-92087), and Critical Illness Claims (2018–2025).
+
+
+## v7.1 · Geospatial & Real Tile Plates Edition
+- **9-System Realistic Atlas Tiles & Regional Close-ups**: Replaced all 9 cartoonish SVG module icons (`assets/tile_*.webp`) and regional cutaway illustrations with realistic medical-textbook plates + numbered sub-structure callouts.
+- **Hong Kong Public Hospitals Map Dashboard**: Interactive Hong Kong geographic SVG map plotting 20 HA hospitals across 7 clusters with color-coded occupancy/winter-surge/SOPC-wait metrics and live Hospital Intelligence Card.
+- **Hong Kong & Global Epidemiological Map Dashboards**: Dual-mode World (9 WHO/GLOBOCAN regions) & Hong Kong (7 catchment zones) interactive maps integrated into both Oncology and Top Killers modules.

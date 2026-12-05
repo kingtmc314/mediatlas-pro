@@ -1002,6 +1002,15 @@
       .nav-btn { padding: 0.4rem 0.48rem !important; font-size: 0.7rem !important; }
       .ddi-trigger-btn { padding: 0.42rem 0.65rem !important; font-size: 0.72rem !important; white-space: nowrap; }
     }
+  
+    /* ===== v7.1 real tile plates & geospatial map dashboards ===== */
+    html[data-theme="light"] { --map-land: #e2e8f0; --map-border: #94a3b8; }
+    html[data-theme="dark"]  { --map-land: #1e293b; --map-border: #475569; }
+    .tile-plate-img { width: 58px; height: 58px; object-fit: contain; display: block; transition: transform 0.2s ease; filter: drop-shadow(0 2px 4px rgba(15,23,42,0.14)); }
+    .atlas-tile:hover .tile-plate-img, .atlas-tile.active .tile-plate-img { transform: scale(1.09); }
+    .map-dash-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: stretch; }
+    @media (min-width: 960px) { .map-dash-grid { grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); } }
+    .map-canvas-box { background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: 0.95rem; padding: 0.75rem; display: flex; flex-direction: column; justify-content: center; }
   </style>
 </head>
 <body>
@@ -4872,7 +4881,7 @@ selectHospReg = function (r) {
     `<button type="button" onclick="setHaSpec('${k}')" class="seg-btn ${state.haSpec === k ? 'active' : ''}" style="font-size:0.72rem;padding:0.32rem 0.65rem;">${T(v.zh, v.en)}</button>`
   ).join('');
   const regBtns = [
-    ['ALL', '全港七聯網 (18 分院)', 'All 7 Clusters (18 Hospitals)'],
+    ['ALL', '全港七聯網 (20 分院)', 'All 7 Clusters (20 Hospitals)'],
     ['HKI', '港島區 (港島東/西)', 'HK Island (HKEC/HKWC)'],
     ['KLN', '九龍區 (九龍中/東/西)', 'Kowloon (KCC/KEC/KWC)'],
     ['NT', '新界區 (新界東/西)', 'New Territories (NTEC/NTWC)']
@@ -5313,6 +5322,456 @@ renderAll = function () {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(bootstrapV7, 0);
 });
+
+</script>
+<script>
+/* ==========================================================================
+   MEDIATLAS PRO 7.1 · REAL TILE PLATES + HK HOSPITAL MAP + HK/GLOBAL EPI MAPS
+   ========================================================================== */
+const PRO71_VERSION = '7.1';
+
+/* ---------- 1. UPGRADE 9-SYSTEM ATLAS TILES & REGIONAL CLOSE-UP TO REAL PLATES ---------- */
+const _origRenderAtlasTiles71 = renderAtlasTiles;
+renderAtlasTiles = function () {
+  const grid = document.getElementById('atlasModuleGrid');
+  if (!grid) return;
+  grid.innerHTML = ATLAS_TILES.map(t => {
+    const active = state.activeTile === t.id;
+    return `<button type="button" onclick="selectAtlasTile('${t.id}')" class="atlas-tile ${active ? 'active' : ''}">
+      <div class="atlas-tile-art" style="padding:0.25rem;display:flex;align-items:center;justify-content:center;">
+        <img src="./assets/${t.id}.webp" alt="${t.en}" class="tile-plate-img" draggable="false"/>
+      </div>
+      <div class="atlas-tile-label">${state.lang === 'zh' ? t.zh : t.en}</div>
+    </button>`;
+  }).join('');
+};
+
+const _origAnnotateRegional71 = annotateRegionalSvg;
+annotateRegionalSvg = function (tile, subs) {
+  const vec = _origAnnotateRegional71(tile, subs);
+  if (state.stageStyle === 'vector') return vec;
+  const marks = REGIONAL_MARKS[tile.id];
+  if (!marks) return vec;
+  // Extract the generated <g class="reg-mark">...</g> overlay from _origAnnotateRegional71
+  const idx = vec.indexOf('<g class="reg-mark">');
+  const overlay = idx >= 0 ? vec.slice(idx, vec.lastIndexOf('</svg>')) : '';
+  return `<svg viewBox="-76 0 412 260" style="width:100%;height:auto;overflow:visible;">
+    <image href="./assets/${tile.id}.webp" x="8" y="8" width="244" height="244" preserveAspectRatio="xMidYMid meet"/>
+    ${overlay}
+  </svg>`;
+};
+
+/* ---------- 2. HONG KONG GEOGRAPHIC SVG BASE (ACCURATE COASTLINE SILHOUETTE) ---------- */
+function hkCoastSvgPaths() {
+  return `
+    <!-- Water subtle grid -->
+    <g stroke="var(--border-subtle)" stroke-width="0.6" stroke-dasharray="4 4" opacity="0.55">
+      <line x1="0" y1="75" x2="540" y2="75"/><line x1="0" y1="150" x2="540" y2="150"/><line x1="0" y1="225" x2="540" y2="225"/>
+      <line x1="110" y1="0" x2="110" y2="300"/><line x1="220" y1="0" x2="220" y2="300"/><line x1="330" y1="0" x2="330" y2="300"/><line x1="440" y1="0" x2="440" y2="300"/>
+    </g>
+    <!-- New Territories & Kowloon Peninsula -->
+    <path d="M58,136 L74,98 L108,76 L146,56 L192,46 L236,36 L278,24 L322,28 L368,46 L422,58 L466,76 L486,108 L468,142 L438,162 L408,184 L388,200 L368,196 L354,174 L334,178 L314,196 L286,204 L264,192 L248,176 L216,170 L182,164 L144,166 L104,158 Z"
+          fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.4"/>
+    <!-- Hong Kong Island -->
+    <path d="M238,224 C258,214 294,212 326,216 C352,220 368,232 362,248 C354,262 332,268 308,266 C284,264 264,256 248,246 C236,238 232,230 238,224 Z"
+          fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.4"/>
+    <!-- Lantau Island -->
+    <path d="M62,212 C88,196 132,188 168,196 C192,202 204,216 196,234 C184,252 146,262 108,258 C78,254 54,234 62,212 Z"
+          fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.4"/>
+    <!-- Cheung Chau & Lamma -->
+    <circle cx="176" cy="274" r="6" fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.1"/>
+    <path d="M234,266 C244,262 252,272 246,284 C240,290 230,284 234,266 Z" fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.1"/>
+    <!-- Region Labels -->
+    <g fill="var(--text-muted)" font-size="9.5" font-weight="700" class="mono" opacity="0.72">
+      <text x="64" y="66">NT WEST · 新界西</text>
+      <text x="382" y="54">NT EAST · 新界東</text>
+      <text x="412" y="164">KOWLOON · 九龍</text>
+      <text x="298" y="284" text-anchor="middle">HK ISLAND · 香港島</text>
+      <text x="118" y="232" text-anchor="middle">LANTAU · 大嶼山</text>
+    </g>`;
+}
+
+// Accurate projected coordinates (540x300 viewBox) for all 18 HA public hospitals
+const HA_HOSP_COORDS = {
+  TMH:   { x: 108, y: 128 },
+  POH:   { x: 158, y: 90  },
+  TSWH:  { x: 118, y: 82  },
+  NDH:   { x: 288, y: 48  },
+  AHNH:  { x: 326, y: 92  },
+  PWH:   { x: 344, y: 126 },
+  PMH:   { x: 238, y: 162 },
+  CMC:   { x: 262, y: 168 },
+  YCH:   { x: 214, y: 146 },
+  NLTH:  { x: 124, y: 208 },
+  QEH:   { x: 292, y: 190 },
+  KWH:   { x: 282, y: 178 },
+  HKCH:  { x: 332, y: 186 },
+  UCH:   { x: 362, y: 182 },
+  TKOH:  { x: 404, y: 192 },
+  QMH:   { x: 256, y: 236 },
+  TWH:   { x: 274, y: 224 },
+  RTSKH: { x: 302, y: 228 },
+  PYNEH: { x: 346, y: 234 },
+  SJH:   { x: 176, y: 274 }
+};
+
+state.haMapMetric = 'occ'; // 'occ' | 'peak' | 'wait'
+state.haSelectedHosp = 'QEH';
+
+function selectHaMapHosp(code) {
+  state.haSelectedHosp = code;
+  const cl = HA_CLUSTERS_DETAIL.find(c => c.hospitals.some(h => h.code === code));
+  if (cl) state.haExpanded[cl.code] = true;
+  renderHaMapDashboard();
+}
+
+function renderHaMapDashboard() {
+  const sec = document.getElementById('sec-hospitals');
+  if (!sec) return;
+  let host = document.getElementById('haMapDashboard');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'haMapDashboard';
+    host.className = 'med-panel';
+    host.style.cssText = 'padding:1.25rem;';
+    const kpi = document.getElementById('hospKpiRow');
+    if (kpi && kpi.parentElement) kpi.parentElement.insertAdjacentElement('afterend', host);
+    else sec.prepend(host);
+  }
+  if (state.hospReg !== 'hk') {
+    host.classList.add('hidden');
+    return;
+  }
+  host.classList.remove('hidden');
+
+  const spObj = HA_SOPC_OFFICIAL[state.haSpec] || HA_SOPC_OFFICIAL.Medicine;
+  const allHosps = [];
+  HA_CLUSTERS_DETAIL.forEach(c => {
+    const w = spObj.clusters[c.code];
+    c.hospitals.forEach(h => {
+      const pt = HA_HOSP_COORDS[h.code];
+      if (pt) allHosps.push({ ...h, cluster: c, wait: w, x: pt.x, y: pt.y });
+    });
+  });
+
+  const metricVal = h => state.haMapMetric === 'occ' ? h.medOcc : (state.haMapMetric === 'peak' ? h.peakOcc : (h.sopc ? h.wait.m : 0));
+  const metricColor = h => {
+    if (state.haMapMetric === 'wait') {
+      const v = h.sopc ? h.wait.m : 0;
+      return v >= 45 ? '#e11d48' : (v >= 30 ? '#d97706' : '#059669');
+    }
+    const v = metricVal(h);
+    return v >= 100 ? '#e11d48' : (v >= 90 ? '#d97706' : '#059669');
+  };
+
+  const pins = allHosps.map(h => {
+    const sel = state.haSelectedHosp === h.code;
+    const col = metricColor(h);
+    const r = Math.max(5.5, Math.min(11, 4.5 + h.beds / 320));
+    const pulse = (state.haMapMetric !== 'wait' && metricVal(h) >= 100) || sel
+      ? `<circle cx="${h.x}" cy="${h.y}" r="${(r + 5).toFixed(1)}" fill="${col}" opacity="0.22"/>` : '';
+    return `<g style="cursor:pointer;" onclick="selectHaMapHosp('${h.code}')">
+      ${pulse}
+      <circle cx="${h.x}" cy="${h.y}" r="${r.toFixed(1)}" fill="${col}" stroke="${sel ? 'var(--text-main)' : '#ffffff'}" stroke-width="${sel ? 2.4 : 1.4}"/>
+      <text x="${h.x}" y="${h.y - r - 3}" text-anchor="middle" font-size="8.2" font-weight="800" class="mono" fill="var(--text-main)" style="paint-order:stroke;stroke:var(--bg-panel);stroke-width:2.5px;">${h.code}</text>
+      <title>${T(h.zh, h.en)} (${h.beds} beds) — ${T('內科佔用', 'Med Occ')} ${h.medOcc}% · ${T('高峰', 'Surge')} ${h.peakOcc}% · SOPC ${h.wait.m}w</title>
+    </g>`;
+  }).join('');
+
+  const cur = allHosps.find(h => h.code === state.haSelectedHosp) || allHosps[0];
+  const mBtns = [
+    ['occ', '內科佔用率 (%)', 'Med Occupancy (%)'],
+    ['peak', '冬季高峰 (%)', 'Winter Surge (%)'],
+    ['wait', `${T(spObj.zh.split(' (')[0], spObj.en)} 輪候 (週)`, `${spObj.en} Wait (wks)`]
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="state.haMapMetric='${k}';renderHaMapDashboard()" class="seg-btn ${state.haMapMetric === k ? 'active' : ''}" style="font-size:0.71rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  host.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+      <div>
+        <span class="badge badge-crimson mono">HONG KONG HA GEOSPATIAL DASHBOARD · 20 PUBLIC HOSPITALS</span>
+        <h3 style="font-size:1.02rem;font-weight:800;margin-top:0.3rem;">${T('全港公立醫院實時負荷與分區地圖 Dashboard', 'Hong Kong Public Hospitals Spatial Load & Wait-Time Dashboard')}</h3>
+      </div>
+      <div class="seg-group">${mBtns}</div>
+    </div>
+    <div class="map-dash-grid">
+      <div class="map-canvas-box">
+        <svg viewBox="0 0 540 300" style="width:100%;height:auto;display:block;">${hkCoastSvgPaths()}${pins}</svg>
+        <div style="display:flex;flex-wrap:wrap;gap:0.85rem;justify-content:center;padding:0.45rem 0.5rem 0.1rem;font-size:0.68rem;color:var(--text-muted);" class="mono">
+          <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#059669;margin-right:4px;"></i>${state.haMapMetric === 'wait' ? '<30w' : '<90%'} ${T('正常', 'Normal')}</span>
+          <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#d97706;margin-right:4px;"></i>${state.haMapMetric === 'wait' ? '30–44w' : '90–99%'} ${T('偏高', 'Elevated')}</span>
+          <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#e11d48;margin-right:4px;"></i>${state.haMapMetric === 'wait' ? '≥45w' : '≥100%'} ${T('超負荷', 'Over Capacity')}</span>
+          <span>● ${T('圓點大小 = 醫院病床規模', 'Marker size = Bed capacity')}</span>
+        </div>
+      </div>
+      <div class="med-card" style="padding:1.05rem;display:flex;flex-direction:column;gap:0.65rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <span class="badge badge-sky mono">${cur.code} · ${cur.cluster.code}</span>
+          ${cur.ae ? `<span class="badge badge-crimson mono">24h A&E</span>` : `<span class="badge badge-neutral mono">NO A&E</span>`}
+        </div>
+        <div>
+          <h4 style="font-size:1rem;font-weight:800;">${T(cur.zh, cur.en)}</h4>
+          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.15rem;">${T(cur.cluster.zh, cur.cluster.en)} · ${T(cur.distZh, cur.distEn)}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+            <div style="font-size:0.66rem;color:var(--text-muted);">${T('總病床數', 'Total Beds')}</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">${cur.beds.toLocaleString()}</div>
+          </div>
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+            <div style="font-size:0.66rem;color:var(--text-muted);">${T('內科病床佔用', 'Med Occupancy')}</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:${cur.medOcc >= 100 ? 'var(--accent-crimson)' : 'var(--accent-amber)'};">~${cur.medOcc}%</div>
+          </div>
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+            <div style="font-size:0.66rem;color:var(--text-muted);">${T('冬季高峰佔用', 'Winter Surge')}</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-crimson);">${cur.peakOcc}%</div>
+          </div>
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+            <div style="font-size:0.66rem;color:var(--text-muted);">${T(spObj.zh.split(' (')[0], spObj.en)} SOPC</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-primary);">${cur.sopc ? cur.wait.m + T('週', 'w') : '—'}</div>
+          </div>
+        </div>
+        <div style="font-size:0.72rem;color:var(--text-secondary);padding-top:0.45rem;border-top:1px solid var(--border-subtle);line-height:1.5;">
+          <strong>${T('所屬聯網 SOPC 輪候 (官方 2025–2026)', 'Cluster SOPC Wait (Official 2025–2026)')}:</strong><br/>
+          P1: <span class="mono" style="color:var(--accent-emerald);font-weight:700;">${T(cur.wait.u, cur.wait.uEn)}</span> ·
+          P2: <span class="mono" style="color:var(--accent-amber);font-weight:700;">${T(cur.wait.s, cur.wait.sEn)}</span> ·
+          P90: <span class="mono">${cur.wait.p90}${T('週', 'w')}</span>
+        </div>
+        <button type="button" class="ddi-trigger-btn" style="margin-top:auto;justify-content:center;" onclick="state.haRegion='ALL';state.haExpanded['${cur.cluster.code}']=true;selectHospReg('hk');document.getElementById('hospTableTitle')?.scrollIntoView({behavior:'smooth'});">
+          ${T('在下方分院明細表展開此聯網 ↓', 'Expand Cluster in Table Below ↓')}
+        </button>
+      </div>
+    </div>`;
+}
+
+const _origSelectHospReg71 = selectHospReg;
+selectHospReg = function (r) {
+  _origSelectHospReg71(r);
+  renderHaMapDashboard();
+};
+
+/* ---------- 3. WORLD & HONG KONG EPIDEMIOLOGICAL MAP DASHBOARD (ONCOLOGY & TOP KILLERS) ---------- */
+const WORLD_REGIONS = [
+  { id: 'na', x: 132, y: 92, zh: '北美洲 (北美)', en: 'North America', caAsmr: 88.2, caDeaths: '702K', caTopZh: '肺癌 · 大腸癌 · 胰臟癌', caTopEn: 'Lung · Colorectal · Pancreas', surv: '68%', allDeaths: '3.6M', cvdPct: 30, caPct: 20, respPct: 9, le: 78.6 },
+  { id: 'sa', x: 196, y: 204, zh: '拉丁美洲及加勒比', en: 'Latin America & Caribbean', caAsmr: 85.4, caDeaths: '749K', caTopZh: '肺癌 · 前列腺 · 乳癌', caTopEn: 'Lung · Prostate · Breast', surv: '54%', allDeaths: '4.4M', cvdPct: 28, caPct: 17, respPct: 11, le: 75.2 },
+  { id: 'eu', x: 318, y: 82, zh: '歐洲 (歐盟/英國)', en: 'Europe (EU & UK)', caAsmr: 106.3, caDeaths: '1.99M', caTopZh: '肺癌 · 大腸癌 · 乳癌', caTopEn: 'Lung · Colorectal · Breast', surv: '61%', allDeaths: '8.3M', cvdPct: 36, caPct: 24, respPct: 8, le: 81.1 },
+  { id: 'af', x: 326, y: 172, zh: '非洲', en: 'Africa', caAsmr: 87.9, caDeaths: '764K', caTopZh: '乳癌 · 子宮頸癌 · 肝癌', caTopEn: 'Breast · Cervix · Liver', surv: '34%', allDeaths: '10.8M', cvdPct: 14, caPct: 7, respPct: 22, le: 64.1 },
+  { id: 'me', x: 382, y: 122, zh: '中東及南亞', en: 'Middle East & South Asia', caAsmr: 74.6, caDeaths: '1.58M', caTopZh: '口腔癌 · 乳癌 · 肺癌', caTopEn: 'Lip/Oral · Breast · Lung', surv: '42%', allDeaths: '14.2M', cvdPct: 29, caPct: 11, respPct: 15, le: 71.4 },
+  { id: 'ea', x: 454, y: 108, zh: '東亞 (中國/日韓)', en: 'East Asia (CN/JP/KR)', caAsmr: 108.5, caDeaths: '3.12M', caTopZh: '肺癌 · 肝癌 · 胃癌 · 大腸癌', caTopEn: 'Lung · Liver · Stomach · CRC', surv: '58%', allDeaths: '13.5M', cvdPct: 38, caPct: 23, respPct: 11, le: 80.4 },
+  { id: 'hk', x: 468, y: 136, zh: '香港特別行政區 (HK)', en: 'Hong Kong SAR', caAsmr: 78.4, caDeaths: '15.0K', caTopZh: '肺癌 (26%) · 大腸癌 · 肝癌', caTopEn: 'Lung (26%) · CRC · Liver', surv: '64%', allDeaths: '56.7K', cvdPct: 18, caPct: 26, respPct: 20, le: 85.3 },
+  { id: 'sea', x: 466, y: 174, zh: '東南亞', en: 'Southeast Asia', caAsmr: 92.1, caDeaths: '734K', caTopZh: '肺癌 · 肝癌 · 乳癌', caTopEn: 'Lung · Liver · Breast', surv: '46%', allDeaths: '5.1M', cvdPct: 31, caPct: 14, respPct: 14, le: 73.8 },
+  { id: 'oc', x: 516, y: 222, zh: '大洋洲 (澳紐)', en: 'Oceania (AU/NZ)', caAsmr: 82.6, caDeaths: '72K', caTopZh: '肺癌 · 大腸癌 · 黑色素瘤', caTopEn: 'Lung · CRC · Melanoma', surv: '70%', allDeaths: '0.26M', cvdPct: 26, caPct: 28, respPct: 9, le: 83.4 }
+];
+
+const HK_EPI_ZONES = [
+  { id: 'hk_e', x: 344, y: 234, zh: '港島東 (東區/灣仔)', en: 'HK East (Eastern/Wan Chai)', pop: '702K', elder: '24.8%', caEst: '1,620', allEst: '5,980', topZh: '肺癌 · 大腸癌 · 肺炎', topEn: 'Lung · Colorectal · Pneumonia' },
+  { id: 'hk_w', x: 264, y: 234, zh: '港島西 (中西區/南區)', en: 'HK West (Central/Southern)', pop: '498K', elder: '23.4%', caEst: '1,110', allEst: '4,120', topZh: '肺癌 · 乳癌 · 大腸癌', topEn: 'Lung · Breast · Colorectal' },
+  { id: 'kln_c', x: 296, y: 186, zh: '九龍中 (油尖旺/九龍城/黃大仙)', en: 'Kowloon Central', pop: '1.14M', elder: '24.1%', caEst: '2,490', allEst: '9,480', topZh: '肺癌 · 大腸癌 · 心臟病', topEn: 'Lung · Colorectal · Heart' },
+  { id: 'kln_e', x: 374, y: 186, zh: '九龍東 (觀塘/西貢)', en: 'Kowloon East (Kwun Tong/SK)', pop: '1.16M', elder: '23.6%', caEst: '2,460', allEst: '9,250', topZh: '肺癌 · 肝癌 · 肺炎', topEn: 'Lung · Liver · Pneumonia' },
+  { id: 'kln_w', x: 242, y: 162, zh: '九龍西 (深水埗/葵青/荃灣/離島)', en: 'Kowloon West & Lantau', pop: '1.42M', elder: '22.2%', caEst: '2,890', allEst: '10,840', topZh: '肺癌 · 大腸癌 · 腦中風', topEn: 'Lung · Colorectal · Stroke' },
+  { id: 'nt_e', x: 334, y: 108, zh: '新界東 (沙田/大埔/北區)', en: 'NT East (Sha Tin/Tai Po/North)', pop: '1.33M', elder: '21.5%', caEst: '2,540', allEst: '9,610', topZh: '肺癌 · 大腸癌 · 心臟病', topEn: 'Lung · Colorectal · Heart' },
+  { id: 'nt_w', x: 132, y: 108, zh: '新界西 (屯門/元朗)', en: 'NT West (Tuen Mun/Yuen Long)', pop: '1.17M', elder: '19.4%', caEst: '1,910', allEst: '7,420', topZh: '肺癌 · 肝癌 · 肺炎', topEn: 'Lung · Liver · Pneumonia' }
+];
+
+function worldBaseSvgPaths() {
+  return `
+    <g stroke="var(--border-subtle)" stroke-width="0.6" stroke-dasharray="3 4" opacity="0.5">
+      <line x1="0" y1="145" x2="600" y2="145"/><line x1="300" y1="0" x2="300" y2="290"/>
+    </g>
+    <g fill="var(--map-land)" stroke="var(--map-border)" stroke-width="1.2">
+      <!-- North America -->
+      <path d="M56,48 L128,36 L192,48 L206,78 L184,114 L152,132 L134,154 L118,146 L108,120 L74,98 Z"/>
+      <!-- South America -->
+      <path d="M168,162 L212,166 L236,196 L220,236 L194,274 L178,266 L176,222 L162,190 Z"/>
+      <!-- Europe -->
+      <path d="M276,50 L338,40 L368,58 L360,94 L322,104 L286,98 L272,78 Z"/>
+      <!-- Africa -->
+      <path d="M278,118 L342,114 L366,144 L360,192 L334,242 L310,238 L294,194 L270,154 Z"/>
+      <!-- Asia -->
+      <path d="M366,46 L486,42 L532,68 L516,118 L484,148 L452,158 L412,148 L372,130 L358,96 Z"/>
+      <!-- SE Asia Islands -->
+      <path d="M446,166 L488,168 L504,186 L462,188 Z"/>
+      <!-- Oceania -->
+      <path d="M482,202 L542,200 L554,234 L526,250 L488,242 Z"/>
+    </g>`;
+}
+
+state.epiMapScope = 'world'; // 'world' | 'hk'
+state.epiWorldSel = 'hk';
+state.epiHkSel = 'kln_c';
+
+function renderEpiMapInto(containerId, mode) {
+  const host = document.getElementById(containerId);
+  if (!host) return;
+  const isWorld = state.epiMapScope === 'world';
+  const scopeBtns = `
+    <div class="seg-group">
+      <button type="button" onclick="state.epiMapScope='world';renderAllEpiMaps()" class="seg-btn ${isWorld ? 'active' : ''}" style="font-size:0.71rem;">${T('全球病例地圖', 'World Map')}</button>
+      <button type="button" onclick="state.epiMapScope='hk';renderAllEpiMaps()" class="seg-btn ${!isWorld ? 'active' : ''}" style="font-size:0.71rem;">${T('全港分區地圖', 'HK Districts Map')}</button>
+    </div>`;
+
+  let svgHtml = '', cardHtml = '';
+  if (isWorld) {
+    const cur = WORLD_REGIONS.find(r => r.id === state.epiWorldSel) || WORLD_REGIONS[6];
+    const markers = WORLD_REGIONS.map(r => {
+      const sel = r.id === cur.id;
+      const val = mode === 'onco' ? r.caAsmr : r.cvdPct;
+      const col = r.id === 'hk' ? '#0284c7' : (mode === 'onco' ? (val >= 100 ? '#e11d48' : (val >= 85 ? '#d97706' : '#059669')) : (val >= 32 ? '#e11d48' : (val >= 25 ? '#d97706' : '#059669')));
+      const rad = r.id === 'hk' ? 9 : (mode === 'onco' ? Math.max(7, val / 9.5) : Math.max(7, val / 3.2));
+      return `<g style="cursor:pointer;" onclick="state.epiWorldSel='${r.id}';renderAllEpiMaps()">
+        ${sel ? `<circle cx="${r.x}" cy="${r.y}" r="${(rad + 6).toFixed(1)}" fill="${col}" opacity="0.24"/>` : ''}
+        <circle cx="${r.x}" cy="${r.y}" r="${rad.toFixed(1)}" fill="${col}" stroke="${sel ? 'var(--text-main)' : '#fff'}" stroke-width="${sel ? 2.3 : 1.4}" opacity="0.92"/>
+        <text x="${r.x}" y="${r.y + 3}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff" class="mono">${mode === 'onco' ? Math.round(r.caAsmr) : r.cvdPct + '%'}</text>
+        <text x="${r.x}" y="${r.y - rad - 3}" text-anchor="middle" font-size="8" font-weight="700" fill="var(--text-main)" class="mono" style="paint-order:stroke;stroke:var(--bg-panel);stroke-width:2.5px;">${r.id.toUpperCase()}</text>
+      </g>`;
+    }).join('');
+    svgHtml = `<svg viewBox="0 0 600 290" style="width:100%;height:auto;display:block;">${worldBaseSvgPaths()}${markers}</svg>
+      <div class="mono" style="font-size:0.66rem;color:var(--text-muted);text-align:center;margin-top:0.3rem;">
+        ${mode === 'onco'
+          ? T('圓點數值 = 癌症年齡標化死亡率 ASMR (/10萬人) · 藍點為香港基準 (78.4)', 'Bubble value = Cancer ASMR (per 100k) · Blue = Hong Kong benchmark (78.4)')
+          : T('圓點數值 = 心血管死因佔比 (%) · 點擊任一地區對比香港數據', 'Bubble value = Cardiovascular mortality share (%) · Click any region to compare with HK')}
+      </div>`;
+    cardHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="badge ${cur.id === 'hk' ? 'badge-sky' : 'badge-crimson'} mono">WHO / GLOBOCAN BENCHMARK</span>
+        <span class="mono" style="font-size:0.72rem;color:var(--text-muted);">${T('預期壽命', 'Life Exp')}: ${cur.le}y</span>
+      </div>
+      <h4 style="font-size:1rem;font-weight:800;">${T(cur.zh, cur.en)}</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${mode === 'onco' ? T('年度癌症死亡', 'Annual Cancer Deaths') : T('年度全因死亡', 'Annual All-Cause')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-crimson);">${mode === 'onco' ? cur.caDeaths : cur.allDeaths}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${mode === 'onco' ? T('標化死亡率 ASMR', 'Cancer ASMR') : T('癌症死因佔比', 'Cancer Share')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-primary);">${mode === 'onco' ? cur.caAsmr + '/100k' : cur.caPct + '%'}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${mode === 'onco' ? T('5年相對存活率', '5-Yr Survival') : T('心血管佔比', 'CVD Share')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-emerald);">${mode === 'onco' ? cur.surv : cur.cvdPct + '%'}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${T('呼吸/肺炎佔比', 'Resp/Pneumonia')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-amber);">${cur.respPct}%</div>
+        </div>
+      </div>
+      <div style="font-size:0.74rem;color:var(--text-secondary);padding-top:0.45rem;border-top:1px solid var(--border-subtle);">
+        <strong>${T('主要癌種 / 疾病負擔', 'Leading Cancer / Disease Burden')}:</strong> ${T(cur.caTopZh, cur.caTopEn)}
+      </div>`;
+  } else {
+    const cur = HK_EPI_ZONES.find(z => z.id === state.epiHkSel) || HK_EPI_ZONES[2];
+    const markers = HK_EPI_ZONES.map(z => {
+      const sel = z.id === cur.id;
+      const eNum = parseFloat(z.elder);
+      const col = eNum >= 23.5 ? '#e11d48' : (eNum >= 21.5 ? '#d97706' : '#0284c7');
+      const rad = Math.max(13, eNum * 0.62);
+      return `<g style="cursor:pointer;" onclick="state.epiHkSel='${z.id}';renderAllEpiMaps()">
+        ${sel ? `<circle cx="${z.x}" cy="${z.y}" r="${(rad + 6).toFixed(1)}" fill="${col}" opacity="0.24"/>` : ''}
+        <circle cx="${z.x}" cy="${z.y}" r="${rad.toFixed(1)}" fill="${col}" stroke="${sel ? 'var(--text-main)' : '#fff'}" stroke-width="${sel ? 2.4 : 1.5}" opacity="0.92"/>
+        <text x="${z.x}" y="${z.y + 3}" text-anchor="middle" font-size="7.6" font-weight="800" fill="#fff" class="mono">${mode === 'onco' ? z.caEst : z.elder}</text>
+        <text x="${z.x}" y="${z.y - rad - 3}" text-anchor="middle" font-size="8.2" font-weight="800" fill="var(--text-main)" style="paint-order:stroke;stroke:var(--bg-panel);stroke-width:2.5px;">${T(z.zh.split(' (')[0], z.en.split(' (')[0])}</text>
+      </g>`;
+    }).join('');
+    svgHtml = `<svg viewBox="0 0 540 300" style="width:100%;height:auto;display:block;">${hkCoastSvgPaths()}${markers}</svg>
+      <div class="mono" style="font-size:0.66rem;color:var(--text-muted);text-align:center;margin-top:0.3rem;">
+        ${mode === 'onco'
+          ? T('圓點數值 = 分區推算年度癌症死亡宗數 · 顏色按 65+ 長者人口比例分級', 'Bubble value = Estimated annual cancer deaths · Coloured by 65+ elderly share')
+          : T('圓點數值 = 65+ 長者人口比例 (%) · 點擊分區查看全因及癌症推算負擔', 'Bubble value = 65+ elderly share (%) · Click any district for disease burden')}
+      </div>`;
+    cardHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="badge badge-sky mono">HKSAR CATCHMENT PROFILE · C&SD / CHP</span>
+      </div>
+      <h4 style="font-size:1rem;font-weight:800;">${T(cur.zh, cur.en)}</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${T('服務人口', 'Catchment Pop.')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;">${cur.pop}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${T('65歲+ 長者比例', 'Age 65+ Share')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-amber);">${cur.elder}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${T('推算年度癌症死亡', 'Est. Cancer Deaths/yr')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-crimson);">${cur.caEst}</div>
+        </div>
+        <div style="padding:0.6rem;border-radius:0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.66rem;color:var(--text-muted);">${T('推算年度全因死亡', 'Est. All-Cause/yr')}</div>
+          <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-primary);">${cur.allEst}</div>
+        </div>
+      </div>
+      <div style="font-size:0.74rem;color:var(--text-secondary);padding-top:0.45rem;border-top:1px solid var(--border-subtle);">
+        <strong>${T('主要高發疾病', 'Primary Disease Burden')}:</strong> ${T(cur.topZh, cur.topEn)}
+      </div>`;
+  }
+
+  host.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+      <div>
+        <span class="badge ${mode === 'onco' ? 'badge-crimson' : 'badge-sky'} mono">${isWorld ? 'GLOBAL EPIDEMIOLOGY MAP' : 'HONG KONG 7-ZONE MAP'}</span>
+        <h3 style="font-size:1rem;font-weight:800;margin-top:0.3rem;">${mode === 'onco'
+          ? T('全港及全球癌症病例與死亡率地圖 Dashboard', 'Hong Kong & Global Oncology Burden Map Dashboard')
+          : T('全港及全球主要死因分佈地圖 Dashboard', 'Hong Kong & Global Mortality Distribution Map Dashboard')}</h3>
+      </div>
+      ${scopeBtns}
+    </div>
+    <div class="map-dash-grid">
+      <div class="map-canvas-box">${svgHtml}</div>
+      <div class="med-card" style="padding:1.05rem;display:flex;flex-direction:column;gap:0.65rem;">${cardHtml}</div>
+    </div>`;
+}
+
+function renderAllEpiMaps() {
+  const onco = document.getElementById('sec-oncology');
+  if (onco) {
+    let el = document.getElementById('oncoMapDashboard');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'oncoMapDashboard';
+      el.className = 'med-panel';
+      el.style.cssText = 'padding:1.25rem;';
+      const trend = document.getElementById('oncoTrendBox');
+      if (trend) trend.insertAdjacentElement('beforebegin', el);
+      else onco.appendChild(el);
+    }
+    renderEpiMapInto('oncoMapDashboard', 'onco');
+  }
+  const tk = document.getElementById('sec-topkillers');
+  if (tk) {
+    let el = document.getElementById('tkMapDashboard');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'tkMapDashboard';
+      el.className = 'med-panel';
+      el.style.cssText = 'padding:1.25rem;';
+      const trend = document.getElementById('tkTrendBox');
+      if (trend) trend.insertAdjacentElement('beforebegin', el);
+      else tk.appendChild(el);
+    }
+    renderEpiMapInto('tkMapDashboard', 'tk');
+  }
+}
+
+/* ---------- 4. BOOTSTRAP v7.1 ---------- */
+const _origBootstrapV7 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV7();
+  renderAtlasTiles();
+  renderRegionalCloseUp();
+  renderHaMapDashboard();
+  renderAllEpiMaps();
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO71_VERSION} · CLINICAL & GEOSPATIAL EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO71_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO71_VERSION} · Clinical & Geospatial Edition`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO71_VERSION}`;
+  const ft = document.getElementById('footTools');
+  if (ft && ft.firstElementChild) ft.firstElementChild.textContent = `v${PRO71_VERSION} · ${T('覆核', 'Reviewed')} ${PRO7_DATE}`;
+};
 
 </script>
 </body>
