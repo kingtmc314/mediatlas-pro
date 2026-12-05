@@ -1027,6 +1027,9 @@
     /* ===== v8.1 live real-time sync badge ===== */
     .live-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; animation: livePulse 1.8s infinite; }
     @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+  
+    /* ===== v8.2 lymphatic 3D plane & 11-tile grid ===== */
+    .stage-3d-root.exploded .plane-lymph { transform: translateZ(6px) translateX(2px); }
   </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -6465,6 +6468,586 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(() => syncLiveData(false), 15 * 60 * 1000); // Auto-refresh every 15 minutes
   }, 150);
 });
+
+</script>
+<script>
+/* ==========================================================================
+   MEDIATLAS PRO 8.2 · VASCULAR SYSTEM + LYMPHATIC SYSTEM + MALE/FEMALE SEX MODE
+   - Real Vascular plate (Plane 2) + dedicated Vascular tile & clinical monograph
+   - Real Lymphatic plate (Plane 5 toggleable) + Lymphatic tile & clinical monograph
+   - Global Male (♂) / Female (♀) sex switch affecting 3D anatomy, pelvis/breast
+     plates & ICD-10/work-up/red-flags, oncology heatmap, and eGFR/CrCl calculators
+   ========================================================================== */
+const PRO82_VERSION = '8.2';
+state.sex = 'male'; // 'male' | 'female'
+state.layers.lymph = false; // toggleable 5th real anatomical plane
+
+/* ---------- 1. REGISTER VASCULAR, LYMPHATIC & FEMALE BREAST/PELVIS DATA ---------- */
+if (typeof SYS_LABELS !== 'undefined') {
+  SYS_LABELS.vascular = { zh: '動靜脈血管系統', en: 'Vascular System', cls: 'badge-crimson' };
+  SYS_LABELS.lymphatic = { zh: '淋巴免疫系統', en: 'Lymphatic & Immune', cls: 'badge-emerald' };
+}
+
+PARTS.vascular = {
+  id: 'vascular', sys: 'vascular', view: 'front', tile: 'tile_vascular', iconKey: 'heart',
+  zh: '全身動靜脈血管系統 (Vascular System)', en: 'Systemic Arterial & Venous Vascular System',
+  latin: 'Systema cardiovasculare · Arteriae et Venae',
+  descZh: '涵蓋主動脈、頸動脈、冠狀動脈、上下腔靜脈及下肢深淺靜脈網絡，負責全身氧氣營養輸送與代謝回流。動脈粥樣硬化、主動脈剝離及下肢深靜脈血栓 (DVT/PE) 為高危急症。',
+  descEn: 'Comprises the aorta, carotid, coronary, peripheral arteries and systemic venous return. Atherosclerosis, aortic dissection and DVT/PE are major clinical emergencies.',
+  subZh: ['主動脈弓與降主動脈', '頸動脈與腦底動脈環', '上下腔靜脈回流', '下肢深靜脈 (DVT 好發)', '周邊動脈 (PAD / ABI)'],
+  subEn: ['Aortic Arch & Descending Aorta', 'Carotid & Cerebral Arteries', 'Superior/Inferior Vena Cava', 'Lower-Limb Deep Veins (DVT)', 'Peripheral Arteries (PAD)'],
+  syms: ['chest_pain', 'palpitation_bp', 'leg_swelling'],
+  condZh: ['動脈粥樣硬化 / 周邊動脈病 (PAD)', '深靜脈血栓 (DVT) 與肺栓塞 (PE)', '胸/腹主動脈瘤及主動脈剝離', '高血壓血管病變', '下肢靜脈曲張 / 慢性靜脈不全'],
+  condEn: ['Atherosclerosis / PAD', 'DVT & Pulmonary Embolism', 'Aortic Aneurysm / Dissection', 'Hypertensive Vasculopathy', 'Varicose Veins / CVI'],
+  cancers: ['lung']
+};
+
+PARTS.lymphatic = {
+  id: 'lymphatic', sys: 'lymphatic', view: 'front', tile: 'tile_lymphatic', iconKey: 'lungs',
+  zh: '全身淋巴管、淋巴結與免疫系統 (Lymphatic System)', en: 'Lymphatic Vessels, Nodes, Spleen & Thymus',
+  latin: 'Systema lymphoideum · Nodi lymphatici et Splen',
+  descZh: '由頸部、腋下、縱隔及腹股溝淋巴結、胸導管、胸腺與脾臟組成，負責回收組織液、過濾病原體及免疫防禦。無痛性持續腫大淋巴結伴發熱盜汗須排除淋巴瘤或轉移性腫瘤。',
+  descEn: 'Includes cervical, axillary, mediastinal and inguinal lymph nodes, thoracic duct, thymus and spleen for fluid homeostasis and immune surveillance.',
+  subZh: ['頸部與鎖骨上淋巴結', '胸腺與胸導管', '腋下淋巴結 (乳癌前哨)', '脾臟 (免疫與血球過濾)', '腹股溝與盆腔淋巴結'],
+  subEn: ['Cervical & Supraclavicular Nodes', 'Thymus & Thoracic Duct', 'Axillary Lymph Nodes', 'Spleen', 'Inguinal & Pelvic Nodes'],
+  syms: ['fever_chills', 'weight_loss', 'fatigue'],
+  condZh: ['霍奇金 / 非霍奇金淋巴瘤', '急性 / 慢性白血病', '反應性淋巴結炎', '術後或寄生蟲性淋巴水腫', '脾腫大與免疫功能低下'],
+  condEn: ['Hodgkin / Non-Hodgkin Lymphoma', 'Leukaemia', 'Reactive Lymphadenitis', 'Lymphoedema', 'Splenomegaly'],
+  cancers: ['npc', 'breast', 'lung']
+};
+
+PARTS.breast = {
+  id: 'breast', sys: 'gu', view: 'front', tile: 'tile_gyn', iconKey: 'heart',
+  zh: '女性乳房、乳腺與腋下淋巴 (Breast & Mammary)', en: 'Female Breast, Mammary Glands & Axillary Nodes',
+  latin: 'Mamma · Glandula mammaria',
+  descZh: '由乳腺小葉、輸乳管、脂肪纖維組織及豐富腋下淋巴引流構成。乳癌為香港女性發病率第一位惡性腫瘤，定期乳房 X 光造影 (Mammogram) 及早期活檢大幅提升五年存活率。',
+  descEn: 'Composed of lobules, lactiferous ducts and rich axillary lymphatic drainage. Breast cancer is the #1 cancer incidence among Hong Kong women.',
+  subZh: ['乳腺小葉與輸乳管', '乳暈與乳頭複合體', '胸大肌筋膜後間隙', '腋下前哨淋巴結', '內乳淋巴結鏈'],
+  subEn: ['Mammary Lobules & Ducts', 'Nipple-Areola Complex', 'Retromammary Space', 'Axillary Sentinel Nodes', 'Internal Mammary Chain'],
+  syms: ['breast_lump'],
+  condZh: ['浸潤性導管癌 / 原位癌 (DCIS)', '纖維腺瘤 (良性)', '乳腺纖維囊性變化', '哺乳期乳腺炎 / 膿腫'],
+  condEn: ['Invasive Ductal Carcinoma / DCIS', 'Fibroadenoma', 'Fibrocystic Breast Changes', 'Mastitis / Abscess'],
+  cancers: ['breast']
+};
+
+// Add clinical ICD-10 / Work-up / Red Flags for Vascular, Lymphatic, Breast, and Female Pelvis
+CLIN.vascular = {
+  icd: [['I70', '動脈粥樣硬化', 'Atherosclerosis'], ['I71', '主動脈瘤及剝離', 'Aortic aneurysm & dissection'], ['I80 / I82', '深靜脈血栓 (DVT)', 'Deep vein thrombosis'], ['I26', '肺栓塞 (PE)', 'Pulmonary embolism'], ['I83', '下肢靜脈曲張', 'Varicose veins']],
+  wkZh: ['雙上肢血壓差、周邊脈搏觸診、踝肱指數 (ABI < 0.90 提示 PAD)', '疑 DVT/PE：Wells 評分 + D-二聚體 / 下肢靜脈加壓超聲 / CTPA', '主動脈剝離/瘤：增強胸部/腹部 CTA；頸動脈狹窄：頸動脈杜卜勒超聲'],
+  wkEn: ['Bilateral BP, peripheral pulses, Ankle-Brachial Index (ABI < 0.90 = PAD)', 'Suspected DVT/PE: Wells score + D-dimer / compression US / CTPA', 'Aortic dissection/aneurysm: contrast CTA; Carotid stenosis: Duplex US'],
+  rfZh: ['突發撕裂樣胸背劇痛 + 雙臂血壓差 → 立即急症排除主動脈剝離', '單側小腿腫脹壓痛 + 突發氣促胸痛 → 急症排除 DVT/PE', '突發肢體蒼白、無脈、冰冷、劇痛麻痺 (6P) → 緊急血管外科（6 小時黃金期）'],
+  rfEn: ['Sudden tearing chest/back pain + BP differential → emergency CTA for aortic dissection', 'Unilateral leg swelling + acute dyspnoea → emergency DVT/PE work-up', 'Acute pale, pulseless, cold, painful limb (6Ps) → emergency vascular surgery']
+};
+
+CLIN.lymphatic = {
+  icd: [['C81–C85', '淋巴瘤 (霍奇金/非霍奇金)', 'Lymphoma (HL / NHL)'], ['C91–C95', '白血病', 'Leukaemia'], ['R59', '淋巴結腫大', 'Enlarged lymph nodes'], ['I89.0', '淋巴水腫', 'Lymphoedema'], ['D73', '脾臟疾患', 'Diseases of spleen']],
+  wkZh: ['觸診全身淋巴結（大小、質地、活動度、壓痛）及肝脾觸診', 'FBC + 周邊血塗片、LDH、ESR/CRP、肝腎功能、HIV/EBV 血清學', '持續 >2 週腫大：高頻超聲 + 完整淋巴結切除活檢（非僅細針抽吸）及 PET-CT 分期'],
+  wkEn: ['Examine cervical/supraclavicular/axillary/inguinal nodes & hepatosplenomegaly', 'FBC + blood film, LDH, ESR/CRP, LFT/RFT, HIV/EBV serology', 'Persistent >2 wks: ultrasound + excisional node biopsy (preferred over FNA) & PET-CT staging'],
+  rfZh: ['B 症狀（不明發熱 >38°C、夜間盜汗濕衣、6 個月體重跌 >10%）→ 緊急血液/腫瘤科', '無痛、質硬、固定之鎖骨上（Virchow）或頸部淋巴結 >2 週 → 高度警惕惡性腫瘤/NPC', '上腔靜脈阻塞徵象（面頸水腫、氣促）→ 即時急症'],
+  rfEn: ['B-symptoms (fever >38°C, drenching night sweats, >10% weight loss in 6m) → urgent haematology/oncology', 'Painless, firm, fixed supraclavicular or cervical node >2 wks → urgent malignancy/NPC exclusion', 'Superior vena cava obstruction (facial/neck swelling, dyspnoea) → emergency']
+};
+
+CLIN.breast = {
+  icd: [['C50', '乳房惡性腫瘤 (乳癌)', 'Malignant neoplasm of breast'], ['D05', '乳房原位癌 (DCIS)', 'Carcinoma in situ of breast'], ['N60', '良性乳腺發育不良', 'Benign mammary dysplasia'], ['N61', '乳房炎性疾患', 'Inflammatory disorders of breast']],
+  wkZh: ['三聯評估 (Triple Assessment)：臨床觸診 + 影像（≥40 歲乳房 X 光造影 Mammogram + 超聲；<40 歲超聲）+ 粗針組織活檢', '確診乳癌須檢測 ER、PR、HER2 及 Ki-67，指導荷爾蒙 / 標靶 (T-DXd) / 化療', '香港政府乳癌篩查先導計劃：高危或 44–69 歲合資格女性評估每兩年一次造影'],
+  wkEn: ['Triple assessment: clinical exam + imaging (mammogram + US ≥40y; US <40y) + core-needle biopsy', 'Confirmed cancer: ER, PR, HER2, Ki-67 receptor profiling for endocrine / targeted therapy', 'HK Breast Cancer Screening Pilot: risk-based biennial mammography for eligible women aged 44–69'],
+  rfZh: ['無痛質硬邊界不清硬塊、皮膚橘皮樣凹陷、乳頭新近內陷或單側血性分泌物 → 2 週緊急乳腺專科', '腋下無痛腫大淋巴結 → 同步評估乳腺及淋巴系統'],
+  rfEn: ['Painless hard irregular lump, peau d’orange skin dimpling, new nipple inversion or unilateral bloody discharge → urgent 2-week breast clinic', 'Painless axillary lymphadenopathy → evaluate breast & lymphatic system']
+};
+
+const PELVIS_MALE_SNAPSHOT = { ...PARTS.pelvis };
+const CLIN_PELVIS_MALE_SNAPSHOT = { ...CLIN.pelvis };
+
+const PELVIS_FEMALE = {
+  zh: '女性盆腔、子宮、卵巢與泌尿系統 (Female Pelvis & GU)',
+  en: 'Female Pelvis, Uterus, Ovaries & Urinary Tract',
+  latin: 'Pelvis feminina · Uterus, Ovarium et Vesica urinaria',
+  descZh: '涵蓋子宮、雙側卵巢、輸卵管、子宮頸及膀胱尿道。女性尿道較短令急性膀胱炎風險顯著高於男性；育齡及更年期女性須重視子宮頸篩查 (HPV/抹片)、子宮肌瘤、內膜異位及婦科腫瘤警號。',
+  descEn: 'Encompasses uterus, ovaries, fallopian tubes, cervix and urinary bladder. Shorter female urethra increases UTI incidence; prioritise cervical screening and gynaecological red flags.',
+  subZh: ['子宮底與子宮內膜', '雙側卵巢與輸卵管', '子宮頸 (HPV / 抹片篩查)', '膀胱與較短女性尿道', '骨盆底肌群'],
+  subEn: ['Uterine Fundus & Endometrium', 'Ovaries & Fallopian Tubes', 'Cervix (HPV / Pap Screening)', 'Bladder & Female Urethra', 'Pelvic Floor Muscles'],
+  condZh: ['急性膀胱炎 (女性高發)', '子宮肌瘤 / 腺肌症', '子宮內膜異位症 (朱古力瘤)', '多囊卵巢綜合症 (PCOS)', '子宮頸癌 / 子宮體癌 / 卵巢癌'],
+  condEn: ['Acute Cystitis (Higher in Women)', 'Uterine Fibroids', 'Endometriosis', 'PCOS', 'Cervical / Endometrial / Ovarian Cancer']
+};
+
+const CLIN_PELVIS_FEMALE = {
+  icd: [['N30', '急性膀胱炎 (女性尿道短較高發)', 'Acute cystitis'], ['D25', '子宮平滑肌瘤', 'Uterine leiomyoma (fibroids)'], ['N80', '子宮內膜異位症', 'Endometriosis'], ['C53 / C54 / C56', '子宮頸 / 子宮體 / 卵巢癌', 'Cervical / Endometrial / Ovarian cancer'], ['O00', '宮外孕 (異位妊娠)', 'Ectopic pregnancy']],
+  wkZh: ['育齡女性任何下腹痛或異常出血：首要即時尿液驗孕 (hCG) 排除宮外孕', '盆腔超聲（經腹／經陰道）、子宮頸抹片／HPV DNA 檢測（25–64 歲定期篩查）', '疑卵巢腫塊：CA-125 + RMI 風險評估；疑尿路感染：尿常規 + MSU 培養'],
+  wkEn: ['Any lower abdominal pain or abnormal bleeding in women of childbearing age: immediate urine hCG to exclude ectopic pregnancy', 'Pelvic ultrasound (TA/TV), Cervical Pap smear / HPV DNA screening (ages 25–64)', 'Suspected ovarian mass: CA-125 + RMI; UTI: urinalysis + MSU culture'],
+  rfZh: ['驗孕陽性 + 單側下腹劇痛 / 陰道出血 / 暈厥 → 即時急症排除宮外孕破裂', '停經後陰道出血（任何一次）→ 2 週緊急婦科排除子宮內膜癌', '持續腹脹、易飽、盆腔痛 >3 週（尤其 >50 歲）→ 查 CA-125 及盆腔超聲排除卵巢癌'],
+  rfEn: ['Positive hCG + unilateral pelvic pain / bleeding / syncope → emergency (ruptured ectopic)', 'Post-menopausal bleeding (any episode) → urgent 2-week gynaecology (exclude endometrial cancer)', 'Persistent bloating, early satiety, pelvic pain >3 wks (esp. >50y) → CA-125 & US (exclude ovarian cancer)']
+};
+
+// Add Vascular & Lymphatic tiles to ATLAS_TILES + calibrated regional marks
+if (!ATLAS_TILES.some(t => t.id === 'tile_vascular')) {
+  ATLAS_TILES.splice(4, 0, {
+    id: 'tile_vascular', part: 'vascular', view: 'front', opacity: 15,
+    en: 'Vascular (A/V)', zh: '動靜脈血管', svg: '', regionalSvg: '',
+    subZh: ['主動脈弓與頸動脈', '上下腔靜脈與肺血管', '腹主動脈與腎動脈', '髂動靜脈分叉', '下肢股/深靜脈 (DVT好發)'],
+    subEn: ['Aortic Arch & Carotids', 'Vena Cava & Pulmonary Vessels', 'Abdominal Aorta & Renal Art.', 'Iliac Bifurcation', 'Femoral / Deep Leg Veins (DVT)']
+  });
+  ATLAS_TILES.splice(5, 0, {
+    id: 'tile_lymphatic', part: 'lymphatic', view: 'front', opacity: 15,
+    en: 'Lymphatic', zh: '淋巴系統', svg: '', regionalSvg: '',
+    subZh: ['頸部與鎖骨上淋巴結', '胸腺與胸導管', '腋下淋巴結 (前哨站)', '脾臟 (免疫過濾)', '腹股溝與盆腔淋巴結'],
+    subEn: ['Cervical & Supraclavicular Nodes', 'Thymus & Thoracic Duct', 'Axillary Lymph Nodes', 'Spleen (Immune Filter)', 'Inguinal & Pelvic Nodes']
+  });
+}
+
+PLATE_REGIONAL_MARKS.tile_vascular = [[130, 62], [116, 86], [130, 122], [130, 152], [148, 198]];
+PLATE_REGIONAL_MARKS.tile_lymphatic = [[124, 52], [130, 82], [100, 96], [148, 114], [116, 150]];
+PLATE_REGIONAL_MARKS.tile_gyn = [[130, 92], [82, 108], [130, 150], [130, 186], [178, 106]];
+REG_PLANE.tile_vascular = ['前面觀 (Anterior) · 全身動靜脈血管圖譜', 'Anterior view · systemic arterial & venous plate'];
+REG_PLANE.tile_lymphatic = ['前面觀 (Anterior) · 淋巴結與免疫器官圖譜', 'Anterior view · lymphatic & immune organs plate'];
+
+// Link Vascular & Lymphatic to HKFI Critical Illnesses
+CI_DATA.forEach(c => {
+  if (['ci_aorta', 'ci_mi', 'ci_stroke', 'ci_cabg', 'ci_pci', 'ci_early_aneurysm'].includes(c.id)) {
+    if (!c.parts.includes('vascular')) c.parts.push('vascular');
+  }
+  if (['ci_cancer', 'ci_transplant'].includes(c.id)) {
+    if (!c.parts.includes('lymphatic')) c.parts.push('lymphatic');
+  }
+  if (['ci_cancer', 'ci_cis'].includes(c.id)) {
+    if (!c.parts.includes('breast')) c.parts.push('breast');
+  }
+});
+
+// Add Vascular, Lymphatic, and Female Breast hotspots to 3D Stage
+if (!PLATE_HOTSPOTS.some(h => h.id === 'vascular')) {
+  PLATE_HOTSPOTS.push(
+    { id: 'vascular', view: 'front', layer: 'vessels', ax: 196, ay: 344, side: 'R', ly: 342, zh: '動靜脈血管', en: 'Vascular (A/V)' },
+    { id: 'lymphatic', view: 'front', layer: 'lymph', ax: 152, ay: 122, side: 'L', ly: 112, zh: '淋巴結/脾', en: 'Lymphatic' },
+    { id: 'breast', view: 'front', layer: 'organs', ax: 218, ay: 158, side: 'R', ly: 132, zh: '乳房與乳腺', en: 'Breast (Female)', sex: 'female' }
+  );
+}
+
+/* ---------- 2. UPGRADE 3D STAGE WITH REAL VESSELS PLATE + REAL LYMPHATIC PLATE ---------- */
+const _origBuildReal82 = buildRealPlateStage;
+buildRealPlateStage = function () {
+  const had = !!document.getElementById('plateOrgansFront');
+  _origBuildReal82();
+  const stage = document.getElementById('fullBodyStage3d');
+  if (!stage) return;
+
+  // Replace schematic SVG Plane 2 (#layer-vessels) with real transparent vessels_front.webp
+  const oldV = document.getElementById('layer-vessels');
+  if (oldV && oldV.tagName.toLowerCase() === 'svg') {
+    const div = document.createElement('div');
+    div.id = 'layer-vessels';
+    div.className = 'anat-plane-svg plane-vessels real-plate-layer';
+    div.style.display = state.layers.vessels ? 'block' : 'none';
+    div.innerHTML = `<img id="plateVesselsImg" src="./assets/vessels_front.webp" alt="" class="anat-plate-img" draggable="false" style="opacity:0.86;"/>`;
+    oldV.replaceWith(div);
+  }
+  // Add Plane 2.5 (#layer-lymph) with real transparent lymph_front.webp
+  if (!document.getElementById('layer-lymph')) {
+    const lym = document.createElement('div');
+    lym.id = 'layer-lymph';
+    lym.className = 'anat-plane-svg plane-lymph real-plate-layer';
+    lym.style.display = state.layers.lymph ? 'block' : 'none';
+    lym.innerHTML = `<img id="plateLymphImg" src="./assets/lymph_front.webp" alt="" class="anat-plate-img" draggable="false" style="opacity:0.88;"/>`;
+    document.getElementById('layer-organs')?.insertAdjacentElement('beforebegin', lym);
+  }
+  if (!had) renderPlateHotspots();
+};
+
+const _origRenderPlateHotspots82 = renderPlateHotspots;
+renderPlateHotspots = function () {
+  _origRenderPlateHotspots82();
+  // Filter sex-specific hotspot (hide 'breast' pin when Male)
+  const bEl = document.getElementById('part-breast');
+  if (bEl) bEl.style.display = state.sex === 'female' ? '' : 'none';
+};
+
+const _origToggleAnatLayer82 = toggleAnatLayer;
+toggleAnatLayer = function (k) {
+  if (k === 'lymph') {
+    state.layers.lymph = !state.layers.lymph;
+    document.getElementById('lbtn-lymph')?.classList.toggle('off', !state.layers.lymph);
+    const el = document.getElementById('layer-lymph');
+    if (el) el.style.display = state.layers.lymph ? 'block' : 'none';
+    renderPlateHotspots();
+    return;
+  }
+  _origToggleAnatLayer82(k);
+};
+
+/* ---------- 3. MALE / FEMALE SEX SWITCH ENGINE ---------- */
+function setAnatSex(sex) {
+  state.sex = sex;
+  document.getElementById('sexBtnMale')?.classList.toggle('active', sex === 'male');
+  document.getElementById('sexBtnFemale')?.classList.toggle('active', sex === 'female');
+
+  // Update pelvis part & clinical data dynamically for Male vs Female
+  const isF = sex === 'female';
+  Object.assign(PARTS.pelvis, isF ? PELVIS_FEMALE : PELVIS_MALE_SNAPSHOT);
+  Object.assign(CLIN.pelvis, isF ? CLIN_PELVIS_FEMALE : CLIN_PELVIS_MALE_SNAPSHOT);
+
+  // Update pelvis tile sub-labels & plate image
+  const pTile = ATLAS_TILES.find(t => t.id === 'tile_pelvis');
+  if (pTile) {
+    pTile.zh = isF ? '女性盆腔婦科' : '盆腔泌尿 (男)';
+    pTile.en = isF ? 'Female Pelvis' : 'Male Pelvis & GU';
+    pTile.subZh = isF ? PELVIS_FEMALE.subZh : ['雙側腎皮質與腎盂', '左右輸尿管 (結石好發處)', '膀胱逼尿肌三角區', '前列腺移行帶 (男性)', '尿道外括約肌'];
+    pTile.subEn = isF ? PELVIS_FEMALE.subEn : ['Renal Cortex & Pelvis', 'Bilateral Ureters', 'Urinary Bladder Trigone', 'Prostate Transition Zone', 'Urethral Sphincter'];
+  }
+
+  // Sync Calculator sex selector automatically
+  const cSex = document.getElementById('cSex');
+  if (cSex && cSex.value !== sex) {
+    cSex.value = sex;
+    try { calcClinical(); } catch (e) {}
+  }
+
+  if (!isF && state.part === 'breast') selectPart('heart', true);
+  else selectPart(state.part, true);
+
+  renderAtlasTiles();
+  renderRegionalCloseUp();
+  renderPlateHotspots();
+  renderOncoAnatBurden();
+}
+
+// Use tile_gyn.webp for tile_pelvis when Female mode is active
+const _origRenderAtlasTiles82 = renderAtlasTiles;
+renderAtlasTiles = function () {
+  _origRenderAtlasTiles82();
+  if (state.sex === 'female') {
+    const img = document.querySelector('#atlasModuleGrid button[onclick*="tile_pelvis"] img');
+    if (img) img.src = './assets/tile_gyn.webp';
+  }
+};
+
+const _origAnnotateRegional82 = annotateRegionalSvg;
+annotateRegionalSvg = function (tile, subs) {
+  if (tile.id === 'tile_pelvis' && state.sex === 'female') {
+    const html = _origAnnotateRegional82({ ...tile, id: 'tile_gyn' }, subs);
+    return html;
+  }
+  return _origAnnotateRegional82(tile, subs);
+};
+
+// Show sex-specific clinical difference callout inside Anatomy detail panel
+const _origRenderPartClinical82 = renderPartClinical;
+renderPartClinical = function () {
+  _origRenderPartClinical82();
+  const box = document.getElementById('partClinical');
+  if (!box) return;
+  const sexNote = state.sex === 'female'
+    ? T('女性臨床重點 (♀)：乳癌為香港女性發病率第1位；育齡期下腹痛須先驗孕排除宮外孕；較短尿道致 UTI 風險高；用藥須特別核對妊娠及哺乳安全。',
+        'Female Clinical Focus (♀): Breast cancer is #1 female cancer incidence in HK; always check hCG in reproductive-age pelvic pain; shorter urethra raises UTI risk; verify pregnancy/lactation drug safety.')
+    : T('男性臨床重點 (♂)：肺癌、大腸癌、前列腺癌及肝癌佔男性腫瘤大宗；50歲以上排尿困難需評估 BPH 及 PSA 知情篩查；冠心病及主動脈瘤發病年齡較女性早約 7–10 年。',
+        'Male Clinical Focus (♂): Lung, colorectal, prostate and liver cancers dominate male oncology; evaluate BPH & counsel on PSA in men >50y; CAD & aortic aneurysm present ~7–10 yrs earlier than in women.');
+  box.insertAdjacentHTML('afterbegin', `<div style="padding:0.6rem 0.8rem;border-radius:0.75rem;background:var(--bg-subtle);border-left:3px solid ${state.sex === 'female' ? '#ec4899' : '#0284c7'};font-size:0.74rem;color:var(--text-secondary);line-height:1.5;">
+    <strong style="color:${state.sex === 'female' ? '#ec4899' : '#0284c7'};">${state.sex === 'female' ? '♀ ' + T('女性解剖與臨床模式', 'Female Clinical Mode') : '♂ ' + T('男性解剖與臨床模式', 'Male Clinical Mode')}</strong> — ${sexNote}
+  </div>`);
+};
+
+/* ---------- 4. BOOTSTRAP v8.2 UI CONTROLS & REFERENCES ---------- */
+const _origBootstrapV82 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV82();
+
+  // 1. Add Male/Female segmented switcher next to Anterior/Posterior view buttons
+  const viewGrp = document.getElementById('btnFrontView')?.parentElement;
+  if (viewGrp && !document.getElementById('sexBtnMale')) {
+    viewGrp.insertAdjacentHTML('afterend', `
+      <div class="seg-group" title="Male / Female Anatomical & Clinical Mode">
+        <button type="button" id="sexBtnMale" class="seg-btn ${state.sex === 'male' ? 'active' : ''}" onclick="setAnatSex('male')">♂ ${T('男性', 'Male')}</button>
+        <button type="button" id="sexBtnFemale" class="seg-btn ${state.sex === 'female' ? 'active' : ''}" onclick="setAnatSex('female')">♀ ${T('女性', 'Female')}</button>
+      </div>`);
+  } else if (document.getElementById('sexBtnMale')) {
+    document.getElementById('sexBtnMale').textContent = `♂ ${T('男性', 'Male')}`;
+    document.getElementById('sexBtnFemale').textContent = `♀ ${T('女性', 'Female')}`;
+  }
+
+  // 2. Add 5th Layer Toggle button: Lymphatic System (L 淋巴系統)
+  const lyrGrid = document.querySelector('.layer-grid-4');
+  if (lyrGrid && !document.getElementById('lbtn-lymph')) {
+    lyrGrid.insertAdjacentHTML('beforeend', `
+      <button type="button" id="lbtn-lymph" class="layer-toggle-btn ${state.layers.lymph ? '' : 'off'}" onclick="toggleAnatLayer('lymph')" style="grid-column:span 2;">
+        <span style="color:#10b981;font-weight:800;">L</span>
+        <span>${T('淋巴與免疫系統 (Lymphatic)', 'Lymphatic & Immune System')}</span>
+      </button>`);
+  } else if (document.getElementById('lbtn-lymph')) {
+    document.getElementById('lbtn-lymph').lastElementChild.textContent = T('淋巴與免疫系統 (Lymphatic)', 'Lymphatic & Immune System');
+  }
+
+  // 3. Add Wikimedia / Blausen CC-BY attribution in References modal
+  if (typeof REFS !== 'undefined' && !REFS.some(r => r[0] === 'Blausen / Commons')) {
+    REFS.push(['Blausen / Commons', 'Lymphatic & Female Reproductive anatomical plates adapted from Blausen Medical Gallery (CC-BY 3.0) and Public Domain Circulatory System via Wikimedia Commons.']);
+  }
+
+  // 4. Rebuild tiles & 3D stage with real vascular/lymphatic layers
+  buildRealPlateStage();
+  renderAtlasTiles();
+
+  // 5. Update branding to v8.2
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO82_VERSION} · COMPLETE SYSTEMS & LIVE EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO82_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO82_VERSION} · Complete Systems & Live Clinical Atlas`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO82_VERSION}`;
+};
+
+</script>
+<script>
+/* ==========================================================================
+   MEDIATLAS PRO 8.3 · LIVE A&E WAITING TIME CHARTS BY TRIAGE CAT & REGION
+   - Interactive horizontal median + P95 range bar charts for all 18 HA A&E
+     hospitals, filterable by Triage Category (Cat 3 Urgent, Cat 4/5 Semi/Non-
+     Urgent, Cat 1/2 Critical) and Region (All HK, HKI, KLN, NT)
+   - Live Regional Median Summary (HKI vs KLN vs NT vs Territory-wide)
+   ========================================================================== */
+const PRO83_VERSION = '8.3';
+state.aeChartCat = 'cat45';   // 'cat45' | 'cat3' | 'cat12'
+state.aeChartReg = 'ALL';     // 'ALL' | 'HKI' | 'KLN' | 'NT'
+state.aeChartSort = 'wait';   // 'wait' | 'region'
+
+function parseMinsNum(str) {
+  if (!str) return 0;
+  const s = String(str).toLowerCase();
+  const m = s.match(/([\d.]+)/);
+  if (!m) return 0;
+  const n = parseFloat(m[1]);
+  return s.includes('hour') ? Math.round(n * 60) : Math.round(n);
+}
+
+function calcMedian(nums) {
+  if (!nums.length) return 0;
+  const a = [...nums].sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 ? a[mid] : +((a[mid - 1] + a[mid]) / 2).toFixed(1);
+}
+
+function getLiveAeHospitals() {
+  const out = [];
+  HA_CLUSTERS_DETAIL.forEach(c => {
+    c.hospitals.forEach(h => {
+      if (!h.ae) return;
+      const lv = state.live.aed[h.code];
+      out.push({
+        code: h.code,
+        zh: h.zh,
+        en: h.en,
+        distZh: h.distZh,
+        distEn: h.distEn,
+        region: h.code === 'NLTH' ? 'NT' : c.region, // NLTH geographically Lantau/NT-Islands
+        cluster: c.code,
+        live: lv || null,
+        cat3Min: lv ? parseMinsNum(lv.t3p50) : 0,
+        cat3P95: lv ? parseMinsNum(lv.t3p95) : 0,
+        cat45Hr: lv ? parseHoursNum(lv.t45p50) : 0,
+        cat45P95: lv ? parseHoursNum(lv.t45p95) : 0
+      });
+    });
+  });
+  return out;
+}
+
+function renderAeChartsPanel() {
+  const sec = document.getElementById('sec-hospitals');
+  if (!sec) return;
+  let host = document.getElementById('haAeChartPanel');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'haAeChartPanel';
+    host.className = 'med-panel';
+    host.style.cssText = 'padding:1.25rem;';
+    const mapEl = document.getElementById('haMapDashboard');
+    if (mapEl) mapEl.insertAdjacentElement('afterend', host);
+    else sec.appendChild(host);
+  }
+  if (state.hospReg !== 'hk') {
+    host.classList.add('hidden');
+    return;
+  }
+  host.classList.remove('hidden');
+
+  const all = getLiveAeHospitals();
+  const hasLive = all.some(x => x.live);
+  const regMeta = {
+    HKI: { zh: '港島區', en: 'HK Island', col: '#0284c7' },
+    KLN: { zh: '九龍區', en: 'Kowloon',   col: '#d97706' },
+    NT:  { zh: '新界及離島', en: 'New Territories', col: '#059669' }
+  };
+
+  // Regional live median summary
+  const regSummary = ['HKI', 'KLN', 'NT'].map(rk => {
+    const sub = all.filter(x => x.region === rk && x.live);
+    return {
+      rk,
+      ...regMeta[rk],
+      count: sub.length,
+      medCat3: calcMedian(sub.map(x => x.cat3Min)),
+      medCat45: calcMedian(sub.map(x => x.cat45Hr))
+    };
+  });
+  const allLive = all.filter(x => x.live);
+  const hkMedCat3 = calcMedian(allLive.map(x => x.cat3Min));
+  const hkMedCat45 = calcMedian(allLive.map(x => x.cat45Hr));
+
+  const catBtns = [
+    ['cat45', 'Cat 4/5 次/非緊急 (小時)', 'Cat 4/5 Semi/Non-Urgent (hrs)'],
+    ['cat3',  'Cat 3 緊急 (分鐘)',       'Cat 3 Urgent (mins)'],
+    ['cat12', 'Cat 1 & 2 危殆/危急',     'Cat 1 & 2 Critical']
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="state.aeChartCat='${k}';renderAeChartsPanel()" class="seg-btn ${state.aeChartCat === k ? 'active' : ''}" style="font-size:0.71rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  const regBtns = [
+    ['ALL', '全港 18 間', 'All 18 A&E'],
+    ['HKI', '港島區',     'HK Island'],
+    ['KLN', '九龍區',     'Kowloon'],
+    ['NT',  '新界/離島',  'New Territories']
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="state.aeChartReg='${k}';renderAeChartsPanel()" class="seg-btn ${state.aeChartReg === k ? 'active' : ''}" style="font-size:0.71rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  let rows = all.filter(x => state.aeChartReg === 'ALL' || x.region === state.aeChartReg);
+  if (state.aeChartSort === 'wait') {
+    rows.sort((a, b) => state.aeChartCat === 'cat3' ? (b.cat3Min - a.cat3Min) : (b.cat45Hr - a.cat45Hr));
+  } else {
+    const ord = { HKI: 0, KLN: 1, NT: 2 };
+    rows.sort((a, b) => (ord[a.region] - ord[b.region]) || (b.cat45Hr - a.cat45Hr));
+  }
+
+  let mainChartHtml = '';
+  if (!hasLive) {
+    mainChartHtml = `<div style="padding:2rem;text-align:center;color:var(--text-muted);font-size:0.8rem;">${T('正在同步醫管局實時急症室數據...', 'Syncing live HA A&E waiting times...')}</div>`;
+  } else if (state.aeChartCat === 'cat12') {
+    mainChartHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0.55rem;">
+      ${rows.map(h => {
+        const busy = (h.live?.t1wt || '').toLowerCase().includes('resus') || (h.live?.t2wt || '').toLowerCase().includes('resus');
+        return `<div class="med-card" onclick="selectHaMapHosp('${h.code}')" style="padding:0.65rem 0.8rem;cursor:pointer;border-left:3px solid ${busy ? 'var(--accent-crimson)' : 'var(--accent-emerald)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.78rem;"><span class="mono" style="color:var(--accent-primary);margin-right:0.3rem;">${h.code}</span>${T(h.zh, h.en)}</strong>
+            <span class="badge badge-neutral mono" style="font-size:0.6rem;">${T(regMeta[h.region].zh, regMeta[h.region].en)}</span>
+          </div>
+          <div class="mono" style="font-size:0.68rem;color:var(--text-secondary);margin-top:0.3rem;line-height:1.45;">
+            Cat 1: <strong style="color:${busy ? 'var(--accent-crimson)' : 'var(--accent-emerald)'};">${h.live?.t1wt || '—'}</strong><br/>
+            Cat 2: <strong>${h.live?.t2wt || '—'}</strong>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  } else {
+    const isC3 = state.aeChartCat === 'cat3';
+    const maxVal = isC3
+      ? Math.max(60, ...rows.map(r => Math.max(r.cat3P95, r.cat3Min, 35)))
+      : Math.max(6, ...rows.map(r => Math.max(r.cat45P95, r.cat45Hr, 5)));
+    const targetPct = isC3 ? Math.min(95, (30 / maxVal) * 100) : null;
+
+    mainChartHtml = `
+      <div style="position:relative;display:flex;flex-direction:column;gap:0.42rem;">
+        ${isC3 ? `<div style="display:flex;justify-content:space-between;font-size:0.66rem;color:var(--text-muted);margin-bottom:0.15rem;" class="mono">
+          <span>${T('實心條 = Cat 3 輪候中位數 (分鐘) · 淺色延伸 = 第95百分位', 'Solid = Cat 3 Median (mins) · Light = 95th Percentile')}</span>
+          <span style="color:var(--accent-crimson);font-weight:700;">┆ ${T('HA 服務承諾：30 分鐘', 'HA Target: 30 min')}</span>
+        </div>` : `<div style="display:flex;justify-content:space-between;font-size:0.66rem;color:var(--text-muted);margin-bottom:0.15rem;" class="mono">
+          <span>${T('實心條 = Cat 4/5 輪候中位數 (小時) · 淺色延伸 = 第95百分位', 'Solid = Cat 4/5 Median (hrs) · Light = 95th Percentile')}</span>
+          <span>${T('點擊醫院可定位上方地圖', 'Click bar to locate on map')}</span>
+        </div>`}
+        ${rows.map(h => {
+          const v = isC3 ? h.cat3Min : h.cat45Hr;
+          const p95 = isC3 ? h.cat3P95 : h.cat45P95;
+          const wMed = Math.min(100, (v / maxVal) * 100);
+          const wP95 = Math.min(100, (p95 / maxVal) * 100);
+          const col = isC3
+            ? (v > 30 ? '#e11d48' : (v >= 25 ? '#d97706' : '#059669'))
+            : (v >= 4 ? '#e11d48' : (v >= 2 ? '#d97706' : '#059669'));
+          const lbl = isC3 ? `${v}m (P95 ${p95}m)` : `${v}h (P95 ${p95}h)`;
+          return `<button type="button" onclick="selectHaMapHosp('${h.code}');document.getElementById('haMapDashboard')?.scrollIntoView({behavior:'smooth'});" style="display:grid;grid-template-columns:152px 1fr 94px;align-items:center;gap:0.55rem;width:100%;border:none;background:transparent;padding:0.2rem 0.25rem;border-radius:0.45rem;cursor:pointer;text-align:left;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background='transparent'">
+            <div style="font-size:0.73rem;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <span class="mono" style="color:${regMeta[h.region].col};font-weight:800;margin-right:0.28rem;">${h.code}</span>${T(h.zh.replace(/醫院|醫療中心/g, ''), h.code)}
+            </div>
+            <div style="position:relative;height:14px;background:var(--bg-subtle);border-radius:999px;overflow:hidden;">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${wP95.toFixed(1)}%;background:${col};opacity:0.22;border-radius:999px;"></div>
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${wMed.toFixed(1)}%;background:${col};border-radius:999px;"></div>
+              ${targetPct ? `<div style="position:absolute;left:${targetPct.toFixed(1)}%;top:0;bottom:0;width:1.5px;background:var(--accent-crimson);opacity:0.85;"></div>` : ''}
+            </div>
+            <div class="mono" style="font-size:0.68rem;font-weight:800;color:${col};text-align:right;white-space:nowrap;">${lbl}</div>
+          </button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  // Regional Median Comparison SVG Bars (right column)
+  const isC3 = state.aeChartCat === 'cat3';
+  const regBars = regSummary.map(r => {
+    const v = isC3 ? r.medCat3 : r.medCat45;
+    const cap = isC3 ? 50 : 6;
+    const w = Math.min(100, (v / cap) * 100);
+    return `<div style="padding:0.65rem 0.75rem;border-radius:0.75rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.3rem;">
+        <span style="font-size:0.78rem;font-weight:800;color:var(--text-main);">${T(r.zh, r.en)} <span class="mono" style="font-size:0.66rem;color:var(--text-muted);">(${r.count})</span></span>
+        <span class="mono" style="font-size:0.95rem;font-weight:800;color:${r.col};">${isC3 ? r.medCat3 + T(' 分鐘', ' min') : r.medCat45 + T(' 小時', ' hrs')}</span>
+      </div>
+      <div class="bar-track" style="height:8px;"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:${r.col};"></div></div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-muted);margin-top:0.25rem;">Cat 3 ${T('中位', 'Med')}: ${r.medCat3}m · Cat 4/5 ${T('中位', 'Med')}: ${r.medCat45}h</div>
+    </div>`;
+  }).join('');
+
+  const fastest = [...allLive].sort((a, b) => a.cat45Hr - b.cat45Hr)[0];
+  const slowest = [...allLive].sort((a, b) => b.cat45Hr - a.cat45Hr)[0];
+
+  host.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+      <div>
+        <span class="badge badge-emerald mono">● LIVE HA A&E TRIAGE BENCHMARK · ${state.live.aedUpdateTime || 'SYNCING'}</span>
+        <h3 style="font-size:1.02rem;font-weight:800;margin-top:0.3rem;">${T('全港 18 間公立醫院急症室實時輪候中位數圖表（分 CAT 分類 & 分區）', 'Live HK 18-Hospital A&E Median Waiting Time Charts (By Triage CAT & Region)')}</h3>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+        <div class="seg-group">${catBtns}</div>
+        <div class="seg-group">${regBtns}</div>
+        <button type="button" class="ddi-trigger-btn" style="padding:0.28rem 0.6rem;font-size:0.7rem;" onclick="state.aeChartSort=state.aeChartSort==='wait'?'region':'wait';renderAeChartsPanel()">
+          ${state.aeChartSort === 'wait' ? T('排序：輪候最長優先', 'Sort: Longest First') : T('排序：按分區分組', 'Sort: By Region')}
+        </button>
+      </div>
+    </div>
+    <div class="map-dash-grid">
+      <div class="med-card" style="padding:1rem;">${mainChartHtml}</div>
+      <div class="med-card" style="padding:1rem;display:flex;flex-direction:column;gap:0.65rem;">
+        <div class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-primary);">${T('三大分區實時中位數對比 (HKI / KLN / NT)', 'Regional Live Median Comparison')}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;">
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--accent-primary-soft);">
+            <div style="font-size:0.64rem;color:var(--text-muted);">${T('全港 Cat 3 中位數', 'HK Cat 3 Median')}</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-primary);">${hkMedCat3 || '—'} <span style="font-size:0.7rem;">min</span></div>
+          </div>
+          <div style="padding:0.6rem;border-radius:0.7rem;background:var(--accent-crimson-soft);">
+            <div style="font-size:0.64rem;color:var(--text-muted);">${T('全港 Cat 4/5 中位數', 'HK Cat 4/5 Median')}</div>
+            <div class="mono" style="font-size:1.15rem;font-weight:800;color:var(--accent-crimson);">${hkMedCat45 || '—'} <span style="font-size:0.7rem;">hrs</span></div>
+          </div>
+        </div>
+        ${regBars}
+        ${fastest && slowest ? `<div style="font-size:0.71rem;color:var(--text-secondary);padding-top:0.45rem;border-top:1px solid var(--border-subtle);line-height:1.55;">
+          <div><span style="color:var(--accent-emerald);font-weight:800;">● ${T('目前最快 (Cat 4/5)', 'Shortest now')}:</span> <strong>${T(fastest.zh, fastest.en)}</strong> (<span class="mono">${fastest.live.t45p50}</span>)</div>
+          <div><span style="color:var(--accent-crimson);font-weight:800;">● ${T('目前最擠迫 (Cat 4/5)', 'Longest now')}:</span> <strong>${T(slowest.zh, slowest.en)}</strong> (<span class="mono">${slowest.live.t45p50}</span>)</div>
+        </div>` : ''}
+      </div>
+    </div>`;
+}
+
+const _origSelectHospReg83 = selectHospReg;
+selectHospReg = function (r) {
+  _origSelectHospReg83(r);
+  renderAeChartsPanel();
+};
+
+const _origBootstrapV83 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV83();
+  renderAeChartsPanel();
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO83_VERSION} · COMPLETE SYSTEMS & LIVE EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO83_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO83_VERSION} · Live Clinical & Geospatial Atlas`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO83_VERSION}`;
+};
 
 </script>
 </body>

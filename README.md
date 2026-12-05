@@ -1,4 +1,4 @@
-# MediAtlas Pro 8.1 · Clinical, Geospatial & Actuarial Edition
+# MediAtlas Pro 8.3 · Clinical, Geospatial & Actuarial Edition
 
 An interactive bilingual (**繁體中文 / English**) clinical anatomy, pharmacology, epidemiology, public hospital analytics, and critical-illness reference web application.
 
@@ -82,3 +82,15 @@ mediatlas-pro/
 - **Automated GitHub Actions Data Pipeline (`.github/workflows/update-data.yml`)**:
   - Scheduled cron job (`every 6 hours` + `workflow_dispatch`) runs `scripts/fetch_live_data.py` to refresh `data/live-data.json` as an always-fresh zero-latency fallback snapshot.
 - **Registry Cadence Note**: Cancer mortality (HK Cancer Registry), all-cause mortality (Dept of Health / WHO), inpatient occupancy (C&SD Table 930-92087), and HKFI Critical Illness definitions are officially published quarterly/annually by their respective authorities rather than per-minute streams.
+
+
+## Vascular, Lymphatic & Sex-Specific Mode (v8.2)
+- **Vascular System (`動靜脈血管`)**: Real full-body arterial & venous anatomical plate (`assets/vessels_front.webp`, `assets/tile_vascular.webp`) with ICD-10 (`I70`, `I71`, `I80/I82`, `I26`, `I83`), ABI / D-dimer / CTPA work-up, aortic dissection & 6P limb-ischaemia red flags, and HKFI CI links.
+- **Lymphatic & Immune System (`淋巴與免疫系統`)**: Dedicated 5th toggleable 3D layer (`assets/lymph_front.webp`, `assets/tile_lymphatic.webp`) covering cervical/axillary/inguinal nodes, thymus, thoracic duct, and spleen with lymphoma/leukaemia ICD-10 (`C81–C85`, `C91–C95`), excisional biopsy work-up, and B-symptom red flags.
+- **Male (`♂`) / Female (`♀`) Clinical Mode**: Switches pelvis anatomy (`assets/tile_gyn.webp` uterus/ovaries/cervix vs prostate/urinary), toggles the female breast/mammary hotspot (`C50`), updates sex-specific ICD-10 / work-up / red flags (ectopic pregnancy, post-menopausal bleeding, PSA vs Mammogram/Pap), and auto-syncs sex across Cockcroft-Gault CrCl & CKD-EPI eGFR calculators.
+- **Attribution**: Lymphatic & gynaecological plates adapted from Blausen Medical Gallery (CC-BY 3.0) and Public Domain Circulatory System via Wikimedia Commons.
+
+
+## Live A&E Waiting Time Charts by Triage CAT & Region (v8.3)
+- Interactive horizontal median + 95th-percentile range bar charts across all **18 HA public A&E hospitals** directly fed by HA's live 15-minute Open Data API (`aedwtdata2-en.json`).
+- Switchable by **Triage Category** (`Cat 4/5` Semi/Non-Urgent hours, `Cat 3` Urgent minutes with **HA 30-min target line**, `Cat 1 & 2` Critical status cards) and **Region** (`All HK`, `HK Island`, `Kowloon`, `New Territories`), with live **Regional Median Comparison** cards and shortest/longest A&E alerts.
