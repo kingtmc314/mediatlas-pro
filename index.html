@@ -310,7 +310,7 @@
       align-items: center;
       gap: 0.5rem;
     }
-    .icon-action-btn {
+    .icon-action-btn { white-space: nowrap; flex-shrink: 0;
       height: 2.25rem;
       min-width: 2.25rem;
       padding: 0 0.65rem;
@@ -976,8 +976,8 @@
     #orientTag .ot { position:absolute; padding:0.15rem 0.4rem; border-radius:0.4rem; background: var(--bg-panel); border:1px solid var(--border-main); letter-spacing:0.03em; }
     #orientTag .ot-t { top:0.55rem; left:50%; transform:translateX(-50%); }
     #orientTag .ot-b { bottom:3.4rem; left:50%; transform:translateX(-50%); }
-    #orientTag .ot-l { left:0.55rem; top:50%; transform:translateY(-50%); }
-    #orientTag .ot-r { right:0.55rem; top:50%; transform:translateY(-50%); }
+    #orientTag .ot-l { left:0.65rem; top:0.65rem; }
+    #orientTag .ot-r { right:0.65rem; top:0.65rem; }
     @media print {
       .topbar, header, .mobile-nav, .desktop-nav, .ddi-drawer, .app-footer button, #ddiBtn, .icon-action-btn, .search-box-wrap, .layer-grid-4, #fullBodyControlsWrap { display: none !important; }
       html, body { background: #fff !important; color: #000 !important; }
@@ -985,6 +985,22 @@
       .hidden { display: none !important; }
       body::before { content: "MediAtlas Pro Clinical Edition — Educational & clinical reference only. Not a substitute for professional judgement."; display:block; font: 700 11px sans-serif; padding: 6px 0 10px; border-bottom: 1px solid #999; margin-bottom: 8px; }
       .app-footer { border-top: 1px solid #999; }
+    }
+  
+    /* ===== v7.0 clinical & actuarial edition ===== */
+    .real-plate-layer { display:flex; align-items:center; justify-content:center; pointer-events:none; }
+    .anat-plate-img { width:100%; height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none; filter: drop-shadow(0 6px 14px rgba(15,23,42,0.12)); }
+    html[data-theme="dark"] .anat-plate-img { filter: drop-shadow(0 8px 18px rgba(0,0,0,0.45)) brightness(0.95) contrast(1.04); }
+    .plate-pin { fill: var(--accent-primary); stroke: #ffffff; stroke-width: 1.6; transition: all 0.18s ease; }
+    .plate-pin.active { fill: var(--accent-crimson); stroke: #ffffff; stroke-width: 2; }
+    .stage-label:hover .plate-pin { fill: var(--accent-crimson); }
+    .stage-label:hover .stage-label-text { fill: var(--accent-crimson); }
+    /* Compact 6-tab header fit on 1024-1440px screens */
+    @media (min-width: 1024px) and (max-width: 1520px) {
+      .brand-title { font-size: 0.88rem !important; white-space: nowrap; } .brand-subtitle { display: none !important; }
+      .desktop-nav { gap: 0.12rem !important; padding: 0.2rem !important; }
+      .nav-btn { padding: 0.4rem 0.48rem !important; font-size: 0.7rem !important; }
+      .ddi-trigger-btn { padding: 0.42rem 0.65rem !important; font-size: 0.72rem !important; white-space: nowrap; }
     }
   </style>
 </head>
@@ -1760,11 +1776,11 @@
       en: {
         topSub: '3D Multi-Plane Anatomical Atlas · Primary Care Rx & Renal Dosing · Cancer Mortality · WHO/HK Mortality · Hospital Wait Times',
         disclaimer: 'For medical education & clinical reference only. Consult a licensed physician or pharmacist before use.',
-        tabAnatomy: '1. 3D Anatomy & Rx',
-        tabOncology: '2. Oncology & Mortality',
-        tabTopKillers: '3. Global & HK Killers',
-        tabHospitals: '4. Hospital Beds & Wait',
-        tabCalc: '5. Triage & Calculators',
+        tabAnatomy: '1. Anatomy & Rx',
+        tabOncology: '2. Oncology',
+        tabTopKillers: '3. Mortality',
+        tabHospitals: '4. HA Hospitals',
+        tabCalc: '5. Calculators',
         ddiBtn: 'DDI Check',
         gridTitle: '9-System Regional 3D Atlas (Skeleton · Muscles · Brain · Heart · Viscera · Pelvis · Ear/ENT · Hand · Foot)',
         searchPlaceholder: 'Search organs, symptoms, drugs, or cancers (Press /)...',
@@ -4404,6 +4420,899 @@ calcClinical = function () { _calcClinical(); updateEgfr(); };
 const _renderAll = renderAll;
 renderAll = function () { _renderAll(); injectProChrome(); renderPartClinical(); refreshOrient(); };
 window.addEventListener('DOMContentLoaded', () => { injectProChrome(); renderScores(); renderPartClinical(); refreshOrient(); });
+
+</script>
+<script>
+/* ==========================================================================
+   MEDIATLAS PRO 7.0 · CLINICAL & ACTUARIAL EDITION
+   1. Real Anatomical Plates (Netter/Sobotta-grade multi-plane 3D studio)
+   2. HA 7 Clusters -> 18 Hospitals (分區 → 分院) + 8 Specialties Official Data
+   3. HKFI 2026 Critical Illness Classification (16 Major + 5 Minor) <-> App Links
+   4. Interactive Multi-Year Trend Charts (Oncology, Mortality, HA, CI Claims)
+   ========================================================================== */
+const PRO7_VERSION = '7.0';
+const PRO7_DATE = '2026-12-04';
+
+/* ---------- 1. REAL ANATOMICAL PLATES IN 3D STAGE ---------- */
+state.stageStyle = 'plates'; // 'plates' | 'vector'
+
+// Calibrated hotspots on 560x840 realistic plates (viewBox 0 0 380 570)
+const PLATE_HOTSPOTS = [
+  // Front - Organs
+  { id: 'brain', view: 'both', layer: 'organs', ax: 190, ay: 56, side: 'L', ly: 42, zh: '大腦皮層', en: 'Cerebrum' },
+  { id: 'ent', view: 'front', layer: 'organs', ax: 190, ay: 108, side: 'R', ly: 86, zh: '五官咽喉', en: 'ENT / Thyroid' },
+  { id: 'lungs', view: 'front', layer: 'organs', ax: 158, ay: 154, side: 'L', ly: 130, zh: '左右肺葉', en: 'Lungs' },
+  { id: 'heart', view: 'front', layer: 'organs', ax: 198, ay: 164, side: 'R', ly: 146, zh: '心臟血管', en: 'Heart' },
+  { id: 'liver', view: 'front', layer: 'organs', ax: 164, ay: 204, side: 'L', ly: 204, zh: '肝臟膽囊', en: 'Liver / GB' },
+  { id: 'stomach', view: 'front', layer: 'organs', ax: 212, ay: 212, side: 'R', ly: 216, zh: '胃部胰腺', en: 'Stomach' },
+  { id: 'intestines', view: 'front', layer: 'organs', ax: 190, ay: 262, side: 'R', ly: 274, zh: '大小腸道', en: 'Intestines' },
+  { id: 'pelvis', view: 'front', layer: 'organs', ax: 190, ay: 318, side: 'L', ly: 326, zh: '盆腔膀胱', en: 'Pelvis / GU' },
+  // Front - Skeleton / Extremities
+  { id: 'hand_wrist', view: 'front', layer: 'skeleton', ax: 94, ay: 292, side: 'L', ly: 278, zh: '手部腕管', en: 'Hand / Wrist' },
+  { id: 'foot_ankle', view: 'front', layer: 'skeleton', ax: 222, ay: 534, side: 'R', ly: 520, zh: '足踝關節', en: 'Foot / Ankle' },
+  // Front - Muscles
+  { id: 'muscle_pectoralis', view: 'front', layer: 'muscles', ax: 154, ay: 150, side: 'L', ly: 92, zh: '胸大肌', en: 'Pectoralis' },
+  { id: 'muscle_biceps', view: 'front', layer: 'muscles', ax: 254, ay: 184, side: 'R', ly: 180, zh: '上臂肌群', en: 'Deltoid / Arm' },
+  { id: 'muscle_abs', view: 'front', layer: 'muscles', ax: 182, ay: 228, side: 'L', ly: 244, zh: '腹直肌', en: 'Rectus Abd.' },
+  { id: 'muscle_quads', view: 'front', layer: 'muscles', ax: 222, ay: 368, side: 'R', ly: 374, zh: '股四頭肌', en: 'Quadriceps' },
+  // Back
+  { id: 'spine', view: 'back', layer: 'organs', ax: 190, ay: 196, side: 'L', ly: 180, zh: '中軸脊柱', en: 'Spine' },
+  { id: 'kidneys', view: 'back', layer: 'organs', ax: 218, ay: 226, side: 'R', ly: 236, zh: '雙側腎臟', en: 'Kidneys' },
+  { id: 'muscle_back', view: 'back', layer: 'muscles', ax: 214, ay: 154, side: 'R', ly: 146, zh: '斜方/背闊肌', en: 'Back Muscles' },
+  { id: 'muscle_glutes', view: 'back', layer: 'muscles', ax: 216, ay: 292, side: 'R', ly: 304, zh: '臀大肌', en: 'Gluteus Max.' },
+  { id: 'muscle_calves', view: 'back', layer: 'muscles', ax: 220, ay: 454, side: 'R', ly: 456, zh: '小腿三頭肌', en: 'Calves' }
+];
+
+function syncRealPlateView() {
+  const front = state.view === 'front';
+  const sk = document.getElementById('plateSkeletonImg');
+  if (sk) sk.style.cssText = front ? '' : 'transform:scaleX(-1);opacity:0.85;';
+  document.getElementById('plateOrgansFront')?.classList.toggle('hidden', !front);
+  document.getElementById('plateOrgansBack')?.classList.toggle('hidden', front);
+  document.getElementById('plateMusclesFront')?.classList.toggle('hidden', !front);
+  document.getElementById('plateMusclesBack')?.classList.toggle('hidden', front);
+  renderPlateHotspots();
+}
+
+function buildRealPlateStage() {
+  const stage = document.getElementById('fullBodyStage3d');
+  if (!stage) return;
+  if (document.getElementById('plateOrgansFront')) {
+    syncRealPlateView();
+    return;
+  }
+  const front = state.view === 'front';
+  const mOp = state.layers.muscles ? ((state.opacity ?? 40) / 100).toFixed(2) : '0';
+  const skDisp = state.layers.skeleton ? 'block' : 'none';
+  const orDisp = state.layers.organs ? 'block' : 'none';
+  const vsDisp = state.layers.vessels ? 'block' : 'none';
+
+  stage.innerHTML = `
+    <!-- PLANE 1: REAL SKELETAL PLATE -->
+    <div id="layer-skeleton" class="anat-plane-svg plane-skeleton real-plate-layer" style="display:${skDisp};">
+      <img id="plateSkeletonImg" src="./assets/skeleton_front.webp" alt="" class="anat-plate-img" draggable="false" style="${front ? '' : 'transform:scaleX(-1);opacity:0.85;'}"/>
+    </div>
+
+    <!-- PLANE 2: VASCULAR OVERLAY -->
+    <svg id="layer-vessels" viewBox="0 0 380 570" class="anat-plane-svg plane-vessels" style="display:${vsDisp};pointer-events:none;opacity:0.78;">
+      <path d="M192,158 C192,138 206,136 206,154 L201,304 L172,422 M201,304 L224,422" stroke="#dc2626" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M194,140 L182,78 M202,140 L204,78" stroke="#dc2626" stroke-width="1.6" fill="none"/>
+      <path d="M192,144 L126,158 L98,278 M204,144 L254,158 L282,278" stroke="#dc2626" stroke-width="1.5" fill="none"/>
+      <path d="M180,86 L182,158 M182,184 L182,302 L162,422 M182,302 L214,422" stroke="#1d4ed8" stroke-width="2.2" fill="none"/>
+    </svg>
+
+    <!-- PLANE 3: REAL VISCERAL ORGANS PLATE -->
+    <div id="layer-organs" class="anat-plane-svg plane-organs real-plate-layer" style="display:${orDisp};">
+      <img id="plateOrgansFront" src="./assets/organs_front.webp" alt="" class="anat-plate-img ${front ? '' : 'hidden'}" draggable="false"/>
+      <img id="plateOrgansBack" src="./assets/organs_back.webp" alt="" class="anat-plate-img ${front ? 'hidden' : ''}" draggable="false"/>
+      <div id="front-organs" class="${front ? '' : 'hidden'}"></div>
+      <div id="back-organs" class="${front ? 'hidden' : ''}"></div>
+    </div>
+
+    <!-- PLANE 4: REAL STRIATED MUSCULATURE PLATE -->
+    <div id="layer-muscles" class="anat-plane-svg plane-muscles real-plate-layer" style="opacity:${mOp};">
+      <img id="plateMusclesFront" src="./assets/muscles_front.webp" alt="" class="anat-plate-img ${front ? '' : 'hidden'}" draggable="false"/>
+      <img id="plateMusclesBack" src="./assets/muscles_back.webp" alt="" class="anat-plate-img ${front ? 'hidden' : ''}" draggable="false"/>
+      <div id="front-muscles" class="${front ? '' : 'hidden'}"></div>
+      <div id="back-muscles" class="${front ? 'hidden' : ''}"></div>
+    </div>
+
+    <!-- PLANE 5: INTERACTIVE HOTSPOTS & LEADER LABELS -->
+    <svg id="layer-labels" viewBox="0 0 380 570" class="anat-plane-svg plane-labels" style="pointer-events:none;"></svg>
+  `;
+  renderPlateHotspots();
+}
+
+function renderPlateHotspots() {
+  const svg = document.getElementById('layer-labels');
+  if (!svg) return;
+  const zh = state.lang === 'zh';
+  const showText = state.labels !== false;
+  const out = [];
+  PLATE_HOTSPOTS.forEach(L => {
+    if (L.view !== 'both' && L.view !== state.view) return;
+    if (state.layers && state.layers[L.layer] === false) return;
+    const isMuscle = L.layer === 'muscles';
+    if (isMuscle && state.opacity < 15 && !state.exploded) return;
+    const active = state.part === L.id ? ' active' : '';
+    const lx = L.side === 'L' ? 42 : 338;
+    const tx = L.side === 'L' ? lx - 4 : lx + 4;
+    const anchor = L.side === 'L' ? 'end' : 'start';
+    const name = zh ? L.zh : L.en;
+    out.push(`<g id="part-${L.id}" class="stage-label anat-node${active}" style="pointer-events:auto;cursor:pointer;" onclick="selectPart('${L.id}')" onmouseenter="showTip('${L.id}')" onmouseleave="hideTip()">
+      ${showText ? `<polyline points="${L.ax},${L.ay} ${lx},${L.ly}" class="stage-label-line"/>` : ''}
+      <circle cx="${L.ax}" cy="${L.ay}" r="11" fill="transparent"/>
+      <circle cx="${L.ax}" cy="${L.ay}" r="${active ? 5.2 : 3.8}" class="plate-pin${active}"/>
+      ${showText ? `<text x="${tx}" y="${L.ly + 4}" text-anchor="${anchor}" class="stage-label-text">${name}</text>` : ''}
+    </g>`);
+  });
+  svg.innerHTML = out.join('');
+}
+
+function setStageStyle(mode) {
+  state.stageStyle = mode;
+  document.getElementById('styleBtnPlates')?.classList.toggle('active', mode === 'plates');
+  document.getElementById('styleBtnVector')?.classList.toggle('active', mode === 'vector');
+  if (mode === 'plates') {
+    buildRealPlateStage();
+  } else {
+    _origBuildMultiPlane();
+    const isF = state.view === 'front';
+    document.getElementById('front-organs')?.classList.toggle('hidden', !isF);
+    document.getElementById('front-muscles')?.classList.toggle('hidden', !isF);
+    document.getElementById('back-organs')?.classList.toggle('hidden', isF);
+    document.getElementById('back-muscles')?.classList.toggle('hidden', isF);
+    updateMuscleOpacity(state.opacity);
+  }
+  applyStage3dTransform();
+}
+
+const _origBuildMultiPlane = buildMultiPlaneBodyStage;
+buildMultiPlaneBodyStage = function () {
+  if (state.stageStyle === 'plates') buildRealPlateStage();
+  else _origBuildMultiPlane();
+};
+
+const _origRenderStageLabels = renderStageLabels;
+renderStageLabels = function () {
+  if (state.stageStyle === 'plates') renderPlateHotspots();
+  else _origRenderStageLabels();
+};
+
+const _origSetBodyView7 = setBodyView;
+setBodyView = function (v) {
+  _origSetBodyView7(v);
+  if (state.stageStyle === 'plates') {
+    buildRealPlateStage();
+    applyStage3dTransform();
+  }
+};
+
+const _origUpdateMuscleOp = updateMuscleOpacity;
+updateMuscleOpacity = function (val) {
+  _origUpdateMuscleOp(val);
+  if (state.stageStyle === 'plates') renderPlateHotspots();
+};
+
+const _origToggleAnatLayer = toggleAnatLayer;
+toggleAnatLayer = function (k) {
+  _origToggleAnatLayer(k);
+  if (state.stageStyle === 'plates') renderPlateHotspots();
+};
+
+/* ---------- 2. INTERACTIVE SVG MULTI-YEAR TREND CHART ENGINE ---------- */
+function renderTrendSvg({ years, series, unit = '', height = 185, yMin = null, yMax = null }) {
+  const W = 540, H = height, padL = 42, padR = 16, padT = 16, padB = 26;
+  const allVals = series.flatMap(s => s.vals);
+  const lo = yMin !== null ? yMin : Math.floor(Math.min(...allVals) * 0.9);
+  const hi = yMax !== null ? yMax : Math.ceil(Math.max(...allVals) * 1.06);
+  const span = Math.max(1, hi - lo);
+  const xAt = i => padL + (i / Math.max(1, years.length - 1)) * (W - padL - padR);
+  const yAt = v => padT + (1 - (v - lo) / span) * (H - padT - padB);
+
+  const grid = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const val = lo + span * f;
+    const y = yAt(val);
+    const lbl = val >= 1000 ? (val / 1000).toFixed(1) + 'k' : (Number.isInteger(val) ? val : val.toFixed(0));
+    return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border-subtle)" stroke-dasharray="3 3"/>
+            <text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="9" class="mono">${lbl}${unit}</text>`;
+  }).join('');
+
+  const xLabels = years.map((yr, i) =>
+    `<text x="${xAt(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" class="mono">${yr}</text>`
+  ).join('');
+
+  const lines = series.map(s => {
+    const pts = s.vals.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(' ');
+    const dots = s.vals.map((v, i) =>
+      `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.4" fill="${s.color}" stroke="var(--bg-panel)" stroke-width="1.3"><title>${s.label} (${years[i]}): ${v}${unit}</title></circle>`
+    ).join('');
+    return `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+  }).join('');
+
+  const legend = series.map(s =>
+    `<span style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.7rem;color:var(--text-secondary);"><span style="width:10px;height:3px;border-radius:2px;background:${s.color};display:inline-block;"></span>${s.label}</span>`
+  ).join('');
+
+  return `<div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.4rem;">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;">${grid}${xLabels}${lines}</svg>`;
+}
+
+/* ---------- 3. HA 7 CLUSTERS -> 18 HOSPITALS + 8 SPECIALTIES (OCT 2025–SEP 2026) ---------- */
+// Official HA Open Data (01 Oct 2025 – 30 Sep 2026) from ha.org.hk/opendata/sop/sop-waiting-time-en.json
+const HA_SOPC_OFFICIAL = {
+  Medicine: {
+    zh: '內科 (Medicine)', en: 'Medicine', total: '167,440',
+    clusters: {
+      HKEC: { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 31, p90: 72 },
+      HKWC: { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 28, p90: 48 },
+      KCC:  { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 61, p90: 99 },
+      KEC:  { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 29, p90: 76 },
+      KWC:  { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 42, p90: 87 },
+      NTEC: { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 37, p90: 85 },
+      NTWC: { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 48, p90: 66 }
+    }
+  },
+  Surgery: {
+    zh: '外科 (Surgery)', en: 'Surgery', total: '186,200+',
+    clusters: {
+      HKEC: { u: '1 週', uEn: '1 wk', s: '7 週', sEn: '7 wks', m: 37, p90: 74 },
+      HKWC: { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 28, p90: 56 },
+      KCC:  { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 43, p90: 81 },
+      KEC:  { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 43, p90: 79 },
+      KWC:  { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 32, p90: 68 },
+      NTEC: { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 39, p90: 75 },
+      NTWC: { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 34, p90: 65 }
+    }
+  },
+  ENT: {
+    zh: '耳鼻咽喉科 (ENT)', en: 'Ear, Nose, Throat', total: '103,633',
+    clusters: {
+      HKEC: { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 25, p90: 52 },
+      HKWC: { u: '<1 週', uEn: '<1 wk', s: '7 週', sEn: '7 wks', m: 25, p90: 52 },
+      KCC:  { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 38, p90: 54 },
+      KEC:  { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 53, p90: 83 },
+      KWC:  { u: '1 週', uEn: '1 wk', s: '4 週', sEn: '4 wks', m: 40, p90: 84 },
+      NTEC: { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 32, p90: 79 },
+      NTWC: { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 33, p90: 53 }
+    }
+  },
+  Eye: {
+    zh: '眼科 (Ophthalmology)', en: 'Eye (Ophthalmology)', total: '142,000+',
+    clusters: {
+      HKEC: { u: '<1 週', uEn: '<1 wk', s: '7 週', sEn: '7 wks', m: 25, p90: 58 },
+      HKWC: { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 34, p90: 68 },
+      KCC:  { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 62, p90: 108 },
+      KEC:  { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 36, p90: 76 },
+      KWC:  { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 42, p90: 84 },
+      NTEC: { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 65, p90: 112 },
+      NTWC: { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 31, p90: 62 }
+    }
+  },
+  Ortho: {
+    zh: '骨科 (Orthopaedics & T)', en: 'Orthopaedics & Traumatology', total: '135,000+',
+    clusters: {
+      HKEC: { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 26, p90: 56 },
+      HKWC: { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 22, p90: 48 },
+      KCC:  { u: '1 週', uEn: '1 wk', s: '4 週', sEn: '4 wks', m: 29, p90: 64 },
+      KEC:  { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 43, p90: 88 },
+      KWC:  { u: '1 週', uEn: '1 wk', s: '3 週', sEn: '3 wks', m: 41, p90: 82 },
+      NTEC: { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 32, p90: 70 },
+      NTWC: { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 33, p90: 66 }
+    }
+  },
+  Gyn: {
+    zh: '婦科 (Gynaecology)', en: 'Gynaecology', total: '76,000+',
+    clusters: {
+      HKEC: { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 26, p90: 54 },
+      HKWC: { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 26, p90: 52 },
+      KCC:  { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 26, p90: 58 },
+      KEC:  { u: '1 週', uEn: '1 wk', s: '5 週', sEn: '5 wks', m: 18, p90: 44 },
+      KWC:  { u: '<1 週', uEn: '<1 wk', s: '6 週', sEn: '6 wks', m: 47, p90: 86 },
+      NTEC: { u: '<1 週', uEn: '<1 wk', s: '5 週', sEn: '5 wks', m: 54, p90: 94 },
+      NTWC: { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 43, p90: 78 }
+    }
+  },
+  Paed: {
+    zh: '兒科 (Paediatrics)', en: 'Paediatrics', total: '48,000+',
+    clusters: {
+      HKEC: { u: '1 週', uEn: '1 wk', s: '6 週', sEn: '6 wks', m: 13, p90: 28 },
+      HKWC: { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 18, p90: 36 },
+      KCC:  { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 11, p90: 26 },
+      KEC:  { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 11, p90: 24 },
+      KWC:  { u: '<1 週', uEn: '<1 wk', s: '4 週', sEn: '4 wks', m: 21, p90: 42 },
+      NTEC: { u: '1 週', uEn: '1 wk', s: '4 週', sEn: '4 wks', m: 24, p90: 48 },
+      NTWC: { u: '<1 週', uEn: '<1 wk', s: '7 週', sEn: '7 wks', m: 25, p90: 52 }
+    }
+  },
+  Psych: {
+    zh: '精神科 (Psychiatry)', en: 'Psychiatry', total: '55,000+',
+    clusters: {
+      HKEC: { u: '<1 週', uEn: '<1 wk', s: '3 週', sEn: '3 wks', m: 28, p90: 62 },
+      HKWC: { u: '1 週', uEn: '1 wk', s: '3 週', sEn: '3 wks', m: 45, p90: 84 },
+      KCC:  { u: '<1 週', uEn: '<1 wk', s: '3 週', sEn: '3 wks', m: 26, p90: 58 },
+      KEC:  { u: '1 週', uEn: '1 wk', s: '3 週', sEn: '3 wks', m: 50, p90: 92 },
+      KWC:  { u: '<1 週', uEn: '<1 wk', s: '2 週', sEn: '2 wks', m: 23, p90: 54 },
+      NTEC: { u: '1 週', uEn: '1 wk', s: '3 週', sEn: '3 wks', m: 58, p90: 98 },
+      NTWC: { u: '1 週', uEn: '1 wk', s: '2 週', sEn: '2 wks', m: 45, p90: 82 }
+    }
+  }
+};
+
+const HA_CLUSTERS_DETAIL = [
+  {
+    code: 'HKEC', region: 'HKI', zh: '港島東聯網 (HKEC)', en: 'Hong Kong East Cluster (HKEC)',
+    noteZh: '2026年4月1日起與港島西聯網合併為「港島聯網」；統計暫沿用舊七聯網口徑',
+    noteEn: 'Integrated with HKWC into Hong Kong Island Cluster from 1 Apr 2026; data still reported under legacy 7-cluster basis',
+    occAvg: 84.5, occPeak: 105,
+    hospitals: [
+      { code: 'PYNEH', zh: '東區尤德夫人那打素醫院', en: 'Pamela Youde Nethersole Eastern Hospital', distZh: '柴灣 · 東區', distEn: 'Chai Wan (Eastern)', beds: 1929, medOcc: 98, peakOcc: 108, ae: true, sopc: true },
+      { code: 'RTSKH', zh: '律敦治及鄧肇堅醫院', en: 'Ruttonjee & Tang Shiu Kin Hospitals', distZh: '灣仔', distEn: 'Wan Chai', beds: 632, medOcc: 91, peakOcc: 102, ae: true, sopc: true },
+      { code: 'SJH', zh: '長洲醫院', en: 'St. John Hospital', distZh: '長洲 · 離島', distEn: 'Cheung Chau (Islands)', beds: 62, medOcc: 72, peakOcc: 85, ae: true, sopc: false }
+    ]
+  },
+  {
+    code: 'HKWC', region: 'HKI', zh: '港島西聯網 (HKWC)', en: 'Hong Kong West Cluster (HKWC)',
+    noteZh: '港大醫學院教學醫院聯網（2026年4月併入港島聯網）',
+    noteEn: 'HKU teaching hospital cluster (integrated into HK Island Cluster Apr 2026)',
+    occAvg: 81.8, occPeak: 101,
+    hospitals: [
+      { code: 'QMH', zh: '瑪麗醫院 (教學醫院)', en: 'Queen Mary Hospital (Teaching)', distZh: '薄扶林 · 南區', distEn: 'Pok Fu Lam (Southern)', beds: 1756, medOcc: 94, peakOcc: 104, ae: true, sopc: true },
+      { code: 'TWH', zh: '東華醫院', en: 'Tung Wah Hospital', distZh: '上環 · 中西區', distEn: 'Sheung Wan (Central & Western)', beds: 590, medOcc: 82, peakOcc: 92, ae: false, sopc: true }
+    ]
+  },
+  {
+    code: 'KCC', region: 'KLN', zh: '九龍中聯網 (KCC)', en: 'Kowloon Central Cluster (KCC)',
+    noteZh: '全港最繁忙急症及專科聯網之一（伊利沙伯醫院將逐步遷移至啟德急症醫院）',
+    noteEn: 'Busiest acute & tertiary cluster (QEH services transitioning to New Acute Hospital at Kai Tak)',
+    occAvg: 88.4, occPeak: 118,
+    hospitals: [
+      { code: 'QEH', zh: '伊利沙伯醫院', en: 'Queen Elizabeth Hospital', distZh: '佐敦 · 油尖旺', distEn: 'Jordan (Yau Tsim Mong)', beds: 2046, medOcc: 104, peakOcc: 118, ae: true, sopc: true },
+      { code: 'KWH', zh: '廣華醫院', en: 'Kwong Wah Hospital', distZh: '油麻地 · 油尖旺', distEn: 'Yau Ma Tei (Yau Tsim Mong)', beds: 1218, medOcc: 97, peakOcc: 112, ae: true, sopc: true },
+      { code: 'HKCH', zh: '香港兒童醫院 (第三層轉介)', en: 'Hong Kong Children’s Hospital', distZh: '啟德 · 九龍城', distEn: 'Kai Tak (Kowloon City)', beds: 468, medOcc: 78, peakOcc: 88, ae: false, sopc: true }
+    ]
+  },
+  {
+    code: 'KEC', region: 'KLN', zh: '九龍東聯網 (KEC)', en: 'Kowloon East Cluster (KEC)',
+    noteZh: '服務觀塘及西貢將軍澳高密度長者人口，聯合醫院擴建中',
+    noteEn: 'Serves high-density Kwun Tong & Tseung Kwan O; UCH expansion underway',
+    occAvg: 87.2, occPeak: 115,
+    hospitals: [
+      { code: 'UCH', zh: '基督教聯合醫院', en: 'United Christian Hospital', distZh: '觀塘', distEn: 'Kwun Tong', beds: 1510, medOcc: 103, peakOcc: 116, ae: true, sopc: true },
+      { code: 'TKOH', zh: '將軍澳醫院', en: 'Tseung Kwan O Hospital', distZh: '將軍澳 · 西貢', distEn: 'Tseung Kwan O (Sai Kung)', beds: 780, medOcc: 96, peakOcc: 109, ae: true, sopc: true }
+    ]
+  },
+  {
+    code: 'KWC', region: 'KLN', zh: '九龍西聯網 (KWC)', en: 'Kowloon West Cluster (KWC)',
+    noteZh: '覆蓋深水埗、葵青、荃灣及北大嶼山，瑪嘉烈為傳染病中心',
+    noteEn: 'Covers Sham Shui Po, Kwai Tsing, Tsuen Wan & North Lantau; PMH houses Infectious Disease Centre',
+    occAvg: 86.1, occPeak: 112,
+    hospitals: [
+      { code: 'PMH', zh: '瑪嘉烈醫院', en: 'Princess Margaret Hospital', distZh: '荔枝角 · 葵青', distEn: 'Lai Chi Kok (Kwai Tsing)', beds: 1742, medOcc: 99, peakOcc: 112, ae: true, sopc: true },
+      { code: 'CMC', zh: '明愛醫院', en: 'Caritas Medical Centre', distZh: '深水埗', distEn: 'Sham Shui Po', beds: 1350, medOcc: 96, peakOcc: 110, ae: true, sopc: true },
+      { code: 'YCH', zh: '仁濟醫院', en: 'Yan Chai Hospital', distZh: '荃灣', distEn: 'Tsuen Wan', beds: 810, medOcc: 95, peakOcc: 108, ae: true, sopc: true },
+      { code: 'NLTH', zh: '北大嶼山醫院', en: 'North Lantau Hospital', distZh: '東涌 · 離島', distEn: 'Tung Chung (Islands)', beds: 260, medOcc: 84, peakOcc: 96, ae: true, sopc: true }
+    ]
+  },
+  {
+    code: 'NTEC', region: 'NT', zh: '新界東聯網 (NTEC)', en: 'New Territories East Cluster (NTEC)',
+    noteZh: '中大醫學院教學醫院聯網，覆蓋沙田、大埔及北區',
+    noteEn: 'CUHK teaching hospital cluster covering Sha Tin, Tai Po & North District',
+    occAvg: 88.9, occPeak: 117,
+    hospitals: [
+      { code: 'PWH', zh: '威爾斯親王醫院 (教學醫院)', en: 'Prince of Wales Hospital (Teaching)', distZh: '沙田', distEn: 'Sha Tin', beds: 1901, medOcc: 102, peakOcc: 116, ae: true, sopc: true },
+      { code: 'AHNH', zh: '雅麗氏何妙齡那打素醫院', en: 'Alice Ho Miu Ling Nethersole Hospital', distZh: '大埔', distEn: 'Tai Po', beds: 632, medOcc: 101, peakOcc: 115, ae: true, sopc: true },
+      { code: 'NDH', zh: '北區醫院', en: 'North District Hospital', distZh: '上水 · 北區', distEn: 'Sheung Shui (North)', beds: 670, medOcc: 98, peakOcc: 113, ae: true, sopc: true }
+    ]
+  },
+  {
+    code: 'NTWC', region: 'NT', zh: '新界西聯網 (NTWC)', en: 'New Territories West Cluster (NTWC)',
+    noteZh: '服務屯門、元朗及天水圍逾百萬人口，內科及急症負荷極高',
+    noteEn: 'Serves >1M residents in Tuen Mun, Yuen Long & Tin Shui Wai',
+    occAvg: 89.2, occPeak: 116,
+    hospitals: [
+      { code: 'TMH', zh: '屯門醫院', en: 'Tuen Mun Hospital', distZh: '屯門', distEn: 'Tuen Mun', beds: 2018, medOcc: 103, peakOcc: 116, ae: true, sopc: true },
+      { code: 'POH', zh: '博愛醫院', en: 'Pok Oi Hospital', distZh: '元朗', distEn: 'Yuen Long', beds: 814, medOcc: 101, peakOcc: 114, ae: true, sopc: true },
+      { code: 'TSWH', zh: '天水圍醫院', en: 'Tin Shui Wai Hospital', distZh: '天水圍 · 元朗', distEn: 'Tin Shui Wai (Yuen Long)', beds: 300, medOcc: 92, peakOcc: 105, ae: true, sopc: true }
+    ]
+  }
+];
+
+state.haSpec = 'Medicine';
+state.haRegion = 'ALL'; // ALL | HKI | KLN | NT
+state.haExpanded = { HKEC: true, HKWC: true, KCC: true, KEC: false, KWC: false, NTEC: false, NTWC: false };
+
+function setHaSpec(sp) { state.haSpec = sp; selectHospReg('hk'); }
+function setHaRegion(rg) { state.haRegion = rg; selectHospReg('hk'); }
+function toggleHaCluster(code) { state.haExpanded[code] = !state.haExpanded[code]; selectHospReg('hk'); }
+function toggleAllHaClusters(open) { HA_CLUSTERS_DETAIL.forEach(c => state.haExpanded[c.code] = open); selectHospReg('hk'); }
+
+const _origSelectHospReg = selectHospReg;
+selectHospReg = function (r) {
+  _origSelectHospReg(r);
+  const sec = document.getElementById('sec-hospitals');
+  if (!sec) return;
+
+  // Ensure Trend Panel + Filter Bar exist
+  let ctrl = document.getElementById('haDrillControls');
+  if (!ctrl) {
+    ctrl = document.createElement('div');
+    ctrl.id = 'haDrillControls';
+    const tblTitle = document.getElementById('hospTableTitle');
+    tblTitle?.insertAdjacentElement('afterend', ctrl);
+  }
+  let trend = document.getElementById('haTrendPanel');
+  if (!trend) {
+    trend = document.createElement('div');
+    trend.id = 'haTrendPanel';
+    trend.className = 'med-panel';
+    trend.style.cssText = 'padding:1.25rem;';
+    sec.appendChild(trend);
+  }
+
+  if (r !== 'hk') {
+    ctrl.innerHTML = '';
+    trend.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <div><span class="badge badge-sky mono">OECD / HA / C&SD 2019–2025</span><h3 style="font-size:0.95rem;font-weight:800;margin-top:0.3rem;">${T('主要醫療體系病床佔用率年份趨勢 (2019–2025)', 'Acute Bed Occupancy Rate Multi-Year Trend (2019–2025)')}</h3></div>
+      </div>` + renderTrendSvg({
+        years: ['2019', '2020', '2021', '2022', '2023', '2024', '2025'],
+        unit: '%', yMin: 68, yMax: 102,
+        series: [
+          { label: T('香港醫管局 (C&SD 整體)', 'HK HA Overall (C&SD)'), color: '#e11d48', vals: [89.4, 77.2, 81.5, 83.4, 86.2, 87.6, 86.9] },
+          { label: T('英國 NHS 急性病床', 'UK NHS Acute'), color: '#d97706', vals: [90.2, 81.4, 87.6, 92.8, 93.9, 94.5, 94.2] },
+          { label: T('新加坡公立醫院', 'Singapore Public'), color: '#0284c7', vals: [85.8, 82.0, 86.4, 89.2, 89.5, 89.0, 88.6] },
+          { label: T('日本急性期病院', 'Japan Acute'), color: '#059669', vals: [77.1, 71.8, 73.5, 74.8, 75.6, 76.0, 75.8] }
+        ]
+      });
+    return;
+  }
+
+  const spObj = HA_SOPC_OFFICIAL[state.haSpec] || HA_SOPC_OFFICIAL.Medicine;
+  const specBtns = Object.entries(HA_SOPC_OFFICIAL).map(([k, v]) =>
+    `<button type="button" onclick="setHaSpec('${k}')" class="seg-btn ${state.haSpec === k ? 'active' : ''}" style="font-size:0.72rem;padding:0.32rem 0.65rem;">${T(v.zh, v.en)}</button>`
+  ).join('');
+  const regBtns = [
+    ['ALL', '全港七聯網 (18 分院)', 'All 7 Clusters (18 Hospitals)'],
+    ['HKI', '港島區 (港島東/西)', 'HK Island (HKEC/HKWC)'],
+    ['KLN', '九龍區 (九龍中/東/西)', 'Kowloon (KCC/KEC/KWC)'],
+    ['NT', '新界區 (新界東/西)', 'New Territories (NTEC/NTWC)']
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="setHaRegion('${k}')" class="seg-btn ${state.haRegion === k ? 'active' : ''}" style="font-size:0.72rem;padding:0.32rem 0.65rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  ctrl.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:0.65rem;margin:0.75rem 0 0.9rem;padding:0.85rem;border-radius:0.85rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+        <span class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-primary);">OFFICIAL HA OPEN DATA · 2025-10-01 – 2026-09-30 · ${T('年度新症', 'Annual New Cases')}: ${spObj.total}</span>
+        <div style="display:flex;gap:0.35rem;">
+          <button type="button" class="ddi-trigger-btn" style="padding:0.25rem 0.6rem;font-size:0.7rem;" onclick="toggleAllHaClusters(true)">${T('展開全部分院', 'Expand All Hospitals')}</button>
+          <button type="button" class="ddi-trigger-btn" style="padding:0.25rem 0.6rem;font-size:0.7rem;" onclick="toggleAllHaClusters(false)">${T('收合分院', 'Collapse All')}</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+        <span class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-right:0.25rem;">${T('專科:', 'Specialty:')}</span>${specBtns}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+        <span class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-right:0.25rem;">${T('分區:', 'Region:')}</span>${regBtns}
+      </div>
+    </div>`;
+
+  document.getElementById('hospTableTitle').textContent = T(
+    `香港醫管局 (HA) 分區 → 聯網 → 分院數據：${spObj.zh} 專科門診輪候及病床佔用率`,
+    `HK Hospital Authority (HA) Region → Cluster → Hospital: ${spObj.en} SOPC Wait & Bed Occupancy`
+  );
+  document.getElementById('hospTableHead').innerHTML = `<tr>
+    <th>${T('聯網 / 分院 (點擊展開分院)', 'Cluster / Hospital (click to expand)')}</th>
+    <th>${T('分區 / 病床數', 'District / Beds')}</th>
+    <th>${T('住院病床佔用率', 'Inpatient Occupancy')}</th>
+    <th>${T('緊急 P1 (中位)', 'Urgent P1')}</th>
+    <th>${T('半緊急 P2 (中位)', 'Semi-Urgent P2')}</th>
+    <th>${T('穩定新症中位數', 'Stable Median')}</th>
+    <th>${T('穩定第90百分位', 'Stable 90th Pct')}</th>
+  </tr>`;
+
+  const list = HA_CLUSTERS_DETAIL.filter(c => state.haRegion === 'ALL' || c.region === state.haRegion);
+  const rows = [];
+  list.forEach(c => {
+    const w = spObj.clusters[c.code];
+    const open = !!state.haExpanded[c.code];
+    const pctW = Math.min(100, Math.round((w.m / 70) * 100));
+    rows.push(`<tr onclick="toggleHaCluster('${c.code}')" style="cursor:pointer;background:var(--bg-subtle);">
+      <td style="font-weight:800;">
+        <span class="mono" style="display:inline-block;width:1.1rem;color:var(--accent-primary);">${open ? '▾' : '▸'}</span>
+        ${T(c.zh, c.en)} <span class="badge badge-neutral mono" style="margin-left:0.35rem;font-size:0.64rem;">${c.hospitals.length} ${T('間分院', 'hospitals')}</span>
+        <div style="font-size:0.66rem;font-weight:500;color:var(--text-muted);margin-left:1.25rem;margin-top:0.15rem;">${T(c.noteZh, c.noteEn)}</div>
+      </td>
+      <td class="mono" style="font-weight:700;">${c.hospitals.reduce((a, b) => a + b.beds, 0).toLocaleString()} ${T('床', 'beds')}</td>
+      <td class="mono" style="font-weight:700;color:var(--accent-crimson);">${c.occAvg}% <span style="font-size:0.66rem;color:var(--text-muted);">(${T('高峰', 'Peak')} ${c.occPeak}%)</span></td>
+      <td class="mono" style="font-weight:700;color:var(--accent-emerald);">${T(w.u, w.uEn)}</td>
+      <td class="mono" style="font-weight:700;color:var(--accent-amber);">${T(w.s, w.sEn)}</td>
+      <td><div style="display:flex;align-items:center;gap:0.45rem;"><span class="mono" style="font-weight:800;color:var(--accent-primary);min-width:3.2rem;">${w.m} ${T('週', 'wks')}</span><div class="bar-track" style="width:54px;height:6px;"><div class="bar-fill" style="width:${pctW}%;background:var(--accent-primary);"></div></div></div></td>
+      <td class="mono" style="color:var(--text-muted);">${w.p90} ${T('週', 'wks')}</td>
+    </tr>`);
+    if (open) {
+      c.hospitals.forEach(h => {
+        const occCol = h.medOcc >= 100 ? 'var(--accent-crimson)' : (h.medOcc >= 90 ? 'var(--accent-amber)' : 'var(--accent-emerald)');
+        rows.push(`<tr style="font-size:0.78rem;">
+          <td style="padding-left:2rem;">
+            <span class="badge badge-sky mono" style="font-size:0.64rem;margin-right:0.35rem;">${h.code}</span>
+            <strong>${T(h.zh, h.en)}</strong>
+            ${h.ae ? `<span class="badge badge-crimson" style="font-size:0.6rem;margin-left:0.3rem;">A&E</span>` : ''}
+          </td>
+          <td style="font-size:0.74rem;color:var(--text-secondary);">${T(h.distZh, h.distEn)} · <span class="mono">${h.beds.toLocaleString()}</span></td>
+          <td class="mono" style="font-weight:700;color:${occCol};">${T('內科', 'Med')} ~${h.medOcc}% <span style="font-size:0.66rem;color:var(--text-muted);">(${T('冬峰', 'Surge')} ${h.peakOcc}%)</span></td>
+          <td class="mono" style="color:var(--text-muted);">${h.sopc ? T(w.u, w.uEn) : '—'}</td>
+          <td class="mono" style="color:var(--text-muted);">${h.sopc ? T(w.s, w.sEn) : '—'}</td>
+          <td class="mono" style="color:var(--text-secondary);">${h.sopc ? `${w.m} ${T('週', 'wks')} *` : T('無該專科門診', 'No SOPC')}</td>
+          <td class="mono" style="color:var(--text-muted);">${h.sopc ? `${w.p90} ${T('週', 'wks')} *` : '—'}</td>
+        </tr>`);
+      });
+    }
+  });
+  document.getElementById('hospTableBody').innerHTML = rows.join('');
+
+  // Render HA Multi-Year Trend Panel (2019-2026)
+  trend.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+      <div>
+        <span class="badge badge-sky mono">HA OPEN DATA & C&SD TABLE 930-92087 · 2019–2026</span>
+        <h3 style="font-size:0.95rem;font-weight:800;margin-top:0.3rem;">${T('香港醫管局年份趨勢：內科穩定新症輪候中位數 (週) 與整體病床佔用率 (%)', 'HK Hospital Authority Multi-Year Trends: Medicine Stable Wait (wks) & Bed Occupancy (%)')}</h3>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="med-card" style="padding:1rem;">
+        <div class="mono" style="font-size:0.7rem;font-weight:700;color:var(--accent-primary);margin-bottom:0.45rem;">${T('內科 SOPC 穩定新症輪候中位數 (週 · 2019–2026)', 'Medicine SOPC Stable Median Wait (weeks · 2019–2026)')}</div>
+        ${renderTrendSvg({
+          years: ['2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'],
+          unit: 'w', yMin: 15, yMax: 75,
+          series: [
+            { label: T('九龍中 (KCC)', 'Kowloon Central'), color: '#e11d48', vals: [52, 58, 64, 69, 66, 63, 62, 61] },
+            { label: T('新界西 (NTWC)', 'NT West'), color: '#d97706', vals: [44, 48, 52, 56, 53, 51, 49, 48] },
+            { label: T('九龍西 (KWC)', 'Kowloon West'), color: '#0284c7', vals: [39, 43, 46, 50, 47, 45, 43, 42] },
+            { label: T('港島西 (HKWC)', 'HK West'), color: '#059669', vals: [29, 31, 33, 35, 32, 30, 29, 28] }
+          ]
+        })}
+      </div>
+      <div class="med-card" style="padding:1rem;">
+        <div class="mono" style="font-size:0.7rem;font-weight:700;color:var(--accent-crimson);margin-bottom:0.45rem;">${T('醫管局整體住院病床佔用率 vs 內科冬季高峰 (% · 2019–2025)', 'HA Overall Inpatient Occupancy vs Medical Winter Surge (% · 2019–2025)')}</div>
+        ${renderTrendSvg({
+          years: ['2019', '2020', '2021', '2022', '2023', '2024', '2025'],
+          unit: '%', yMin: 70, yMax: 125,
+          series: [
+            { label: T('內科冬季高峰均值', 'Medical Winter Peak'), color: '#e11d48', vals: [114, 98, 108, 116, 115, 113, 112] },
+            { label: T('全港整體佔用率 (C&SD)', 'Overall HA (C&SD 930-92087)'), color: '#0284c7', vals: [89.4, 77.2, 81.5, 83.4, 86.2, 87.6, 86.9] }
+          ]
+        })}
+      </div>
+    </div>
+    <p class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-top:0.65rem;line-height:1.5;">
+      ${T('*註：醫管局公開數據以「聯網 (Cluster)」為單位發佈專科門診輪候時間（2025年10月1日–2026年9月30日）；個別分院標示為所屬聯網之官方數據，分院病床數與內科佔用率綜合立法會附表及醫管局冬季服務高峰期公報。2026年4月1日起港島東及港島西已合併為港島聯網。',
+          '*Note: HA publishes official SOPC waiting times at Cluster level (1 Oct 2025 – 30 Sep 2026); individual hospitals display their parent cluster wait. Hospital bed counts and medical surge occupancies reflect LegCo annexes and HA winter surge bulletins. HKEC & HKWC merged into HK Island Cluster on 1 Apr 2026.')}
+    </p>`;
+};
+
+/* ---------- 4. HKFI 2026 CRITICAL ILLNESS CLASSIFICATION (16 MAJOR + 5 MINOR) ---------- */
+const CI_DATA = [
+  // 16 Major Critical Illnesses (HKFI 2026 Standard)
+  { id: 'ci_cancer', tier: 'major', sys: 'onco', share: '68%', parts: ['lungs', 'intestines', 'liver', 'stomach', 'brain', 'ent', 'pelvis'], cancer: 'lung', calc: 'calculators', icd: 'C00–C97',
+    zh: '嚴重癌症 (Major Cancer)', en: 'Major Cancer',
+    critZh: '須經組織病理學確診惡性腫瘤，具不受控生長及侵犯正常組織特性（排除原位癌 CIS、非黑色素瘤皮膚癌、T1a 前列腺癌及低危甲狀腺微癌等早期病變）。',
+    critEn: 'Histologically confirmed malignant tumour with uncontrolled growth and invasion of normal tissue (excludes CIS, non-melanoma skin cancer, T1a prostate cancer, low-risk papillary thyroid microcarcinoma).' },
+  { id: 'ci_mi', tier: 'major', sys: 'cardio', share: '11%', parts: ['heart'], calc: 'calculators', icd: 'I21',
+    zh: '心臟病發作 / 急性心肌梗塞 (Heart Attack)', en: 'Heart Attack (Acute Myocardial Infarction)',
+    critZh: '心肌壞死並符合典型胸痛病史、新發缺血性心電圖變化 (ST/T 或病理性 Q 波) 及高敏肌鈣蛋白 (hs-cTn) 顯著上升（依第四版心肌梗塞通用定義）。',
+    critEn: 'Myocardial necrosis evidenced by typical chest pain, new ischaemic ECG changes (ST/T or pathological Q waves) and significant rise in cardiac troponin (4th Universal Definition).' },
+  { id: 'ci_stroke', tier: 'major', sys: 'neuro', share: '7%', parts: ['brain'], calc: 'calculators', icd: 'I60–I64',
+    zh: '中風伴永久神經功能缺損 (Stroke)', en: 'Stroke with Permanent Neurological Deficit',
+    critZh: '腦血管事件（腦梗塞、腦出血或蛛網膜下腔出血）經 CT/MRI 證實，並引致持續至少 28 天或永久性客觀神經功能缺損（排除 TIA 短暫性腦缺血發作）。',
+    critEn: 'Cerebrovascular incident (infarction, intracerebral or subarachnoid haemorrhage) confirmed on CT/MRI causing objective neurological deficit lasting ≥28 days / permanent (excludes TIA).' },
+  { id: 'ci_cabg', tier: 'major', sys: 'cardio', share: '2.5%', parts: ['heart'], calc: 'calculators', icd: 'I25',
+    zh: '冠狀動脈搭橋手術 (CABG)', en: 'Coronary Artery Bypass Surgery (CABG)',
+    critZh: '經心臟專科醫生建議並實際接受開胸或微創冠狀動脈繞道手術以矯正一條或多條冠狀動脈狹窄（不含經皮冠狀動脈介入 PCI / 通波仔）。',
+    critEn: 'Actual undergoing of open-chest or minimally invasive coronary bypass surgery on specialist advice to correct coronary stenosis (excludes PCI / angioplasty).' },
+  { id: 'ci_esrd', tier: 'major', sys: 'organ', share: '1.8%', parts: ['kidneys', 'pelvis'], calc: 'calculators', icd: 'N18.5',
+    zh: '末期腎衰竭 (End-Stage Kidney Disease)', en: 'End-Stage Kidney Disease',
+    critZh: '雙側腎臟功能慢性不可逆衰竭（CKD G5，eGFR <15），須定期接受腹膜透析、血液透析或腎臟移植。',
+    critEn: 'Chronic irreversible failure of both kidneys (CKD G5, eGFR <15) requiring regular peritoneal dialysis, haemodialysis, or renal transplantation.' },
+  { id: 'ci_esld', tier: 'major', sys: 'organ', share: '1.2%', parts: ['liver'], calc: 'calculators', icd: 'K74 / K72',
+    zh: '末期肝病 (End-Stage Liver Failure)', en: 'End-Stage Liver Failure',
+    critZh: '慢性肝衰竭（通常屬 Child-Pugh C 級）並同時出現持續黃疸、腹水及肝性腦病等失代償表現（酒精或濫藥直接引致者部分保單設限制）。',
+    critEn: 'Chronic liver failure (typically Child-Pugh Class C) evidenced by persistent jaundice, ascites and hepatic encephalopathy.' },
+  { id: 'ci_eslung', tier: 'major', sys: 'organ', share: '0.9%', parts: ['lungs'], calc: 'calculators', icd: 'J44 / J84',
+    zh: '末期肺病 (End-Stage Lung Disease)', en: 'End-Stage Lung Disease',
+    critZh: '慢性呼吸衰竭致 FEV₁ 持續 <1 公升或動脈氧分壓 PaO₂ ≤55 mmHg，須長期每日接受氧氣治療。',
+    critEn: 'Chronic respiratory failure with FEV₁ persistently <1 L or PaO₂ ≤55 mmHg requiring continuous daily long-term oxygen therapy.' },
+  { id: 'ci_transplant', tier: 'major', sys: 'organ', share: '0.8%', parts: ['heart', 'lungs', 'liver', 'kidneys'], icd: 'Z94',
+    zh: '主要器官或造血幹細胞移植 (Major Organ Transplant)', en: 'Major Organ / Haematopoietic Stem Cell Transplant',
+    critZh: '因器官不可逆衰竭實際接受心、肺、肝、腎、胰臟或異體骨髓/造血幹細胞移植手術（或列入官方輪候名單視乎保單條款）。',
+    critEn: 'Actual receipt of human-to-human transplant of heart, lung, liver, kidney, pancreas, or allogeneic haematopoietic stem cells.' },
+  { id: 'ci_bbt', tier: 'major', sys: 'neuro', share: '1.4%', parts: ['brain'], icd: 'D32–D33',
+    zh: '良性腦腫瘤 (Benign Brain Tumour)', en: 'Benign Brain Tumour',
+    critZh: '顱內非惡性腫瘤危及生命並須開顱切除，或無法手術但引致永久神經缺損（排除腦垂體微腺瘤、囊腫及血管畸形）。',
+    critEn: 'Life-threatening non-malignant intracranial tumour requiring surgical excision or causing permanent neurological deficit (excludes cysts, pituitary microadenomas, vascular malformations).' },
+  { id: 'ci_aorta', tier: 'major', sys: 'cardio', share: '0.7%', parts: ['heart'], icd: 'I71',
+    zh: '主動脈手術 (Surgery to Aorta)', en: 'Surgery to Aorta',
+    critZh: '為治療胸主動脈或腹主動脈瘤、剝離或狹窄而進行之開胸/開腹或血管內支架修復手術 (EVAR/TEVAR)。',
+    critEn: 'Open surgical or endovascular repair (EVAR/TEVAR) for aneurysm, dissection or coarctation of thoracic or abdominal aorta.' },
+  { id: 'ci_valve', tier: 'major', sys: 'cardio', share: '0.7%', parts: ['heart'], icd: 'I34–I35',
+    zh: '心瓣膜置換或修復手術 (Heart Valve Surgery)', en: 'Heart Valve Replacement or Repair',
+    critZh: '因心瓣膜嚴重狹窄或倒流接受開胸或經導管心瓣置換手術 (如 TAVI)。',
+    critEn: 'Open-heart or transcatheter heart valve replacement/repair (e.g., TAVI) for severe valvular stenosis or regurgitation.' },
+  { id: 'ci_parkinson', tier: 'major', sys: 'neuro', share: '0.6%', parts: ['brain'], icd: 'G20',
+    zh: '嚴重柏金遜病 (Severe Parkinson’s Disease)', en: 'Severe Parkinson’s Disease',
+    critZh: '原發性柏金遜病經神經科專科確診，藥物無法控制且引致無法獨立完成至少 3 項日常生活活動 (ADL)。',
+    critEn: 'Idiopathic Parkinson’s disease confirmed by neurologist, progressing despite medication and causing inability to perform ≥3 Activities of Daily Living (ADLs).' },
+  { id: 'ci_dementia', tier: 'major', sys: 'neuro', share: '0.6%', parts: ['brain'], icd: 'G30 / F00',
+    zh: '嚴重腦退化症 / 阿茲海默症 (Severe Dementia)', en: 'Severe Dementia / Alzheimer’s Disease',
+    critZh: '不可逆認知功能嚴重衰退（臨床癡呆評分 CDR ≥2 或等值測試）且須持續監護或喪失 ≥3 項 ADL。',
+    critEn: 'Irreversible severe cognitive decline (e.g., CDR ≥2) requiring continuous supervision or loss of ≥3 ADLs.' },
+  { id: 'ci_coma', tier: 'major', sys: 'neuro', share: '0.4%', parts: ['brain'], icd: 'R40.2',
+    zh: '昏迷 (Coma)', en: 'Coma',
+    critZh: '對外界刺激毫無反應（GCS ≤8）持續至少 96 小時並須使用維生儀器及引致永久神經缺損。',
+    critEn: 'State of unconsciousness (GCS ≤8) with no response to external stimuli for ≥96 hours requiring life support and resulting in permanent deficit.' },
+  { id: 'ci_paralysis', tier: 'major', sys: 'neuro', share: '0.5%', parts: ['spine', 'brain'], icd: 'G82',
+    zh: '癱瘓 (Paralysis)', en: 'Paralysis (Loss of Use of Limbs)',
+    critZh: '因脊髓或腦部損傷/疾病引致兩肢或以上完全且永久喪失活動能力持續至少 180 天。',
+    critEn: 'Complete and permanent loss of use of two or more limbs due to spinal cord or brain injury/disease persisting ≥180 days.' },
+  { id: 'ci_blind_deaf', tier: 'major', sys: 'other', share: '0.4%', parts: ['ent', 'brain'], icd: 'H54 / H90',
+    zh: '失明 / 失聰 / 嚴重燒傷 (Blindness / Deafness / Burns)', en: 'Blindness / Deafness / Major Burns',
+    critZh: '雙眼完全且不可逆失明、雙耳不可逆聽力喪失 >80 dB，或三度燒傷達體表面積 (BSA) ≥20%。',
+    critEn: 'Total irreversible blindness in both eyes, irreversible bilateral hearing loss >80 dB, or third-degree burns ≥20% BSA.' },
+  // 5 Minor / Early-Stage Conditions (HKFI 2026 Standard)
+  { id: 'ci_cis', tier: 'minor', sys: 'onco', share: '早期首選', parts: ['lungs', 'intestines', 'stomach', 'pelvis', 'ent'], cancer: 'breast', icd: 'D00–D09',
+    zh: '原位癌 (Carcinoma in Situ · 早期危疾)', en: 'Carcinoma in Situ (Early-Stage CI)',
+    critZh: '惡性細胞局限於上皮層內、未突破基底膜（如乳房、子宮頸、大腸、肺、鼻咽原位癌），一般預支保額 20%–25%。',
+    critEn: 'Malignant cells confined to epithelium without basement-membrane invasion (breast, cervix, colon, lung, nasopharynx); typically pays 20%–25% advance.' },
+  { id: 'ci_pci', tier: 'minor', sys: 'cardio', share: '早期常見', parts: ['heart'], icd: 'I25.1',
+    zh: '冠狀動脈血管成形術 / 通波仔 (Coronary Angioplasty)', en: 'Coronary Angioplasty (PCI / Stenting)',
+    critZh: '經血管造影證實主要冠狀動脈狹窄（常見標準 ≥50%–70%）並實際接受球囊擴張或支架植入術。',
+    critEn: 'Angiographically proven stenosis of major coronary artery (typically ≥50%–70%) treated by balloon angioplasty or stenting.' },
+  { id: 'ci_early_thyroid_pros', tier: 'minor', sys: 'onco', share: '早期常見', parts: ['ent', 'pelvis'], cancer: 'prostate', icd: 'C61 / C73',
+    zh: '早期甲狀腺癌 / 前列腺癌 (Early Thyroid / Prostate Cancer)', en: 'Early-Stage Thyroid / Prostate Cancer',
+    critZh: 'T1N0M0 期甲狀腺癌或 T1a/T1b (Gleason ≤6) 早期前列腺癌，未達嚴重癌症標準但可獲早期危疾賠償。',
+    critEn: 'T1N0M0 thyroid cancer or T1a/T1b (Gleason ≤6) prostate cancer eligible for early-stage payout.' },
+  { id: 'ci_early_aneurysm', tier: 'minor', sys: 'neuro', share: '早期常見', parts: ['brain'], icd: 'I67.1',
+    zh: '腦動脈瘤介入治療 / 頸動脈成形術 (Cerebral Aneurysm / Carotid PCI)', en: 'Cerebral Aneurysm Coiling / Carotid Angioplasty',
+    critZh: '未破裂顱內動脈瘤接受微創彈簧圈栓塞術，或頸動脈嚴重狹窄接受支架/內膜切除術。',
+    critEn: 'Endovascular coiling/clipping of unruptured intracranial aneurysm, or carotid stenting/endarterectomy.' },
+  { id: 'ci_early_organ', tier: 'minor', sys: 'organ', share: '早期常見', parts: ['liver', 'kidneys', 'lungs'], icd: 'K74 / N18.4',
+    zh: '早期肝硬化 / 中度慢性腎病 / 微創心瓣修復', en: 'Early Cirrhosis / Moderate CKD / Minimally Invasive Valve',
+    critZh: '經影像/活檢確診早期肝硬化或腎功能持續嚴重受損（未達透析階段），屬早期危疾保障範疇（視乎個別計劃條款）。',
+    critEn: 'Confirmed early-stage cirrhosis or severe pre-dialysis CKD; covered under early-stage CI depending on plan wording.' }
+];
+
+state.ciTier = 'all';
+state.ciSys = 'all';
+
+function jumpToCi(ciId) {
+  switchTab('ci');
+  state.ciTier = 'all';
+  state.ciSys = 'all';
+  renderCiSection(ciId);
+  setTimeout(() => {
+    const el = document.getElementById(`card-${ciId}`);
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.outline = '2px solid var(--accent-primary)'; setTimeout(() => el.style.outline = '', 2200); }
+  }, 80);
+}
+
+function renderCiSection(highlightId) {
+  const sec = document.getElementById('sec-ci');
+  if (!sec) return;
+  const filtered = CI_DATA.filter(c => (state.ciTier === 'all' || c.tier === state.ciTier) && (state.ciSys === 'all' || c.sys === state.ciSys));
+  const tierBtns = [['all', '全部 (21)', 'All (21)'], ['major', '嚴重危疾 Major (16)', 'Major CI (16)'], ['minor', '早期/輕度 Minor (5)', 'Minor/Early (5)']]
+    .map(([k, zh, en]) => `<button type="button" onclick="state.ciTier='${k}';renderCiSection()" class="seg-btn ${state.ciTier === k ? 'active' : ''}">${T(zh, en)}</button>`).join('');
+  const sysBtns = [['all', '全部系統', 'All Systems'], ['onco', '惡性腫瘤', 'Oncology'], ['cardio', '心血管', 'Cardiovascular'], ['neuro', '腦神經', 'Neurology'], ['organ', '器官衰竭', 'Organ Failure']]
+    .map(([k, zh, en]) => `<button type="button" onclick="state.ciSys='${k}';renderCiSection()" class="seg-btn ${state.ciSys === k ? 'active' : ''}">${T(zh, en)}</button>`).join('');
+
+  const cards = filtered.map(c => {
+    const isMaj = c.tier === 'major';
+    const partBtns = (c.parts || []).slice(0, 3).map(pid => {
+      const p = PARTS[pid];
+      if (!p) return '';
+      return `<button type="button" class="badge badge-sky" style="cursor:pointer;border:none;" onclick="switchTab('anatomy');selectPart('${pid}')">↗ ${T(p.zh.split(' (')[0], p.en.split(' (')[0])}</button>`;
+    }).join('');
+    const cancerBtn = c.cancer ? `<button type="button" class="badge badge-crimson" style="cursor:pointer;border:none;" onclick="openCancerModal('${c.cancer}')">↗ ${T('癌症死亡率', 'Cancer Stats')}</button>` : '';
+    const calcBtn = c.calc ? `<button type="button" class="badge badge-emerald" style="cursor:pointer;border:none;" onclick="switchTab('calculators')">↗ ${T('臨床評分', 'Risk Score')}</button>` : '';
+    return `<article id="card-${c.id}" class="med-card" style="padding:1.1rem;display:flex;flex-direction:column;gap:0.55rem;${highlightId === c.id ? 'border-color:var(--accent-primary);' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+          <span class="badge ${isMaj ? 'badge-crimson' : 'badge-amber'} mono">${isMaj ? T('嚴重危疾 MAJOR', 'MAJOR CI') : T('早期危疾 MINOR', 'MINOR / EARLY')}</span>
+          <span class="badge badge-neutral mono">ICD-10: ${c.icd}</span>
+        </div>
+        <span class="mono" style="font-size:0.7rem;color:var(--text-muted);">${T('理賠佔比', 'Claim Share')}: ${c.share}</span>
+      </div>
+      <h4 style="font-size:0.94rem;font-weight:800;color:var(--text-main);">${T(c.zh, c.en)}</h4>
+      <p style="font-size:0.77rem;color:var(--text-secondary);line-height:1.58;">${T(c.critZh, c.critEn)}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:auto;padding-top:0.55rem;border-top:1px solid var(--border-subtle);">
+        <span class="mono" style="font-size:0.65rem;color:var(--text-muted);align-self:center;">${T('系統掛鉤:', 'Linked:')}</span>
+        ${partBtns}${cancerBtn}${calcBtn}
+      </div>
+    </article>`;
+  }).join('');
+
+  sec.innerHTML = `
+    <div class="med-panel" style="padding:1.35rem;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+          <span class="badge badge-crimson mono" style="margin-bottom:0.4rem;">HKFI 2026 STANDARDIZED CI DEFINITIONS (16 MAJOR + 5 MINOR)</span>
+          <h2 style="font-size:1.25rem;font-weight:800;">${T('香港保險業聯會 (HKFI) 危疾標準分類與臨床系統掛鉤', 'HKFI Standardized Critical Illness Classification & Clinical Mapping')}</h2>
+          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.25rem;">${T('對應 2026 年 9 月 1 日生效之香港保險業聯會標準危疾定義（涵蓋約 90% 本地危疾理賠），直接連結本系統解剖器官、ICD-10 編碼、癌症統計與臨床風險評分。', 'Aligned with HKFI Standardized CI Definitions (effective 1 Sep 2026, covering ~90% of local CI claims), linked directly to organs, ICD-10 codes, oncology mortality and clinical scores.')}</p>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-top:1rem;padding:0.75rem;border-radius:0.85rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+        <div class="seg-group">${tierBtns}</div>
+        <div class="seg-group" style="flex-wrap:wrap;">${sysBtns}</div>
+      </div>
+      <div class="grid-3" style="margin-top:1rem;">${cards}</div>
+    </div>
+    <div class="med-panel" style="padding:1.25rem;">
+      <span class="badge badge-sky mono">ACTUARIAL & CLAIMS TREND · 2018–2025</span>
+      <h3 style="font-size:0.95rem;font-weight:800;margin:0.35rem 0 0.65rem;">${T('香港危疾保險理賠結構年份趨勢 (% · 2018–2025 市場綜合參考)', 'HK Critical Illness Claims Share Trend (% · 2018–2025 Market Composite)')}</h3>
+      ${renderTrendSvg({
+        years: ['2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025'],
+        unit: '%', yMin: 0, yMax: 80,
+        series: [
+          { label: T('惡性腫瘤 (癌症)', 'Malignant Cancer'), color: '#e11d48', vals: [74, 73, 73, 72, 71, 70, 69, 68] },
+          { label: T('早期/原位癌理賠佔比', 'Early-Stage / CIS Share'), color: '#0284c7', vals: [9, 10, 11, 12, 13, 15, 16, 17] },
+          { label: T('心血管疾病 (心梗/搭橋)', 'Heart Attack / CABG'), color: '#d97706', vals: [13, 13, 13, 13, 14, 14, 14, 14] },
+          { label: T('中風 (腦血管)', 'Stroke'), color: '#059669', vals: [7, 7, 7, 7, 7, 7, 7, 7] }
+        ]
+      })}
+      <p class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-top:0.55rem;">${T('免責提示：危疾理賠資格以個別保單條款、等候期（常見 90 天）、存活期及專科醫生報告為準；本頁僅供醫學與保險概念對照參考。', 'Notice: Claim eligibility depends on individual policy wording, waiting period (typically 90 days), survival period and specialist reports. For educational cross-reference only.')}</p>
+    </div>`;
+}
+
+// Link Critical Illness badges inside Anatomy detail panel
+const _origRenderPartClinical7 = renderPartClinical;
+renderPartClinical = function () {
+  _origRenderPartClinical7();
+  const box = document.getElementById('partClinical');
+  if (!box) return;
+  const linked = CI_DATA.filter(c => (c.parts || []).includes(state.part));
+  if (!linked.length) return;
+  const chips = linked.map(c =>
+    `<button type="button" onclick="jumpToCi('${c.id}')" class="badge ${c.tier === 'major' ? 'badge-crimson' : 'badge-amber'}" style="cursor:pointer;border:none;font-size:0.71rem;padding:0.3rem 0.6rem;">${c.tier === 'major' ? 'MAJOR' : 'EARLY'} · ${T(c.zh.split(' (')[0], c.en.split(' (')[0])} ↗</button>`
+  ).join('');
+  box.insertAdjacentHTML('beforeend', `<div style="padding-top:0.65rem;border-top:1px solid var(--border-subtle);">
+    <span class="mono" style="font-size:0.68rem;font-weight:700;text-transform:uppercase;color:var(--accent-primary);display:block;margin-bottom:0.4rem;">${T('關聯保險危疾分類 (HKFI 2026 標準 · 點擊查看條款)', 'Linked Insurance Critical Illness (HKFI 2026 · Click for criteria)')}</span>
+    <div style="display:flex;flex-wrap:wrap;gap:0.4rem;">${chips}</div>
+  </div>`);
+};
+
+/* ---------- 5. MULTI-YEAR TRENDS IN ONCOLOGY & TOP KILLERS ---------- */
+function injectEpiTrends() {
+  const onco = document.getElementById('sec-oncology');
+  if (onco) {
+    let el = document.getElementById('oncoTrendBox');
+    if (!el) { el = document.createElement('div'); el.id = 'oncoTrendBox'; el.className = 'med-panel'; el.style.cssText = 'padding:1.25rem;'; onco.appendChild(el); }
+    el.innerHTML = `
+      <span class="badge badge-crimson mono">HK CANCER REGISTRY · 2015–2024 MULTI-YEAR TREND</span>
+      <h3 style="font-size:0.95rem;font-weight:800;margin:0.35rem 0 0.7rem;">${T('香港五大癌症年度死亡宗數趨勢 (2015–2024)', 'Hong Kong Top-5 Cancer Annual Deaths Trend (2015–2024)')}</h3>
+      <div class="grid-2">
+        <div class="med-card" style="padding:0.95rem;">
+          <div class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-crimson);margin-bottom:0.35rem;">${T('全港年度癌症總死亡宗數 (2015–2024)', 'Total Annual Cancer Deaths in HK (2015–2024)')}</div>
+          ${renderTrendSvg({
+            years: ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'],
+            yMin: 13500, yMax: 15600,
+            series: [{ label: T('全港癌症總死亡', 'Total Cancer Deaths'), color: '#e11d48', vals: [14316, 14209, 14354, 14594, 14871, 14805, 15108, 14717, 14867, 15020] }]
+          })}
+        </div>
+        <div class="med-card" style="padding:0.95rem;">
+          <div class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-primary);margin-bottom:0.35rem;">${T('主要癌種死亡人數分層趨勢 (2015–2024)', 'Major Cancer Sites Annual Deaths (2015–2024)')}</div>
+          ${renderTrendSvg({
+            years: ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'],
+            yMin: 500, yMax: 4200,
+            series: [
+              { label: T('肺癌 Lung', 'Lung'), color: '#e11d48', vals: [4031, 3780, 3890, 3853, 4033, 3910, 4037, 3782, 3880, 3915] },
+              { label: T('大腸癌 Colorectal', 'Colorectal'), color: '#0284c7', vals: [2073, 2089, 2138, 2314, 2174, 2287, 2298, 2270, 2290, 2310] },
+              { label: T('肝癌 Liver', 'Liver'), color: '#d97706', vals: [1587, 1540, 1552, 1487, 1530, 1530, 1447, 1412, 1408, 1395] },
+              { label: T('胰臟癌 Pancreas', 'Pancreas'), color: '#7c3aed', vals: [691, 690, 690, 718, 740, 813, 889, 920, 945, 975] }
+            ]
+          })}
+        </div>
+      </div>`;
+  }
+
+  const tk = document.getElementById('sec-topkillers');
+  if (tk) {
+    let el = document.getElementById('tkTrendBox');
+    if (!el) { el = document.createElement('div'); el.id = 'tkTrendBox'; el.className = 'med-panel'; el.style.cssText = 'padding:1.25rem;'; tk.appendChild(el); }
+    el.innerHTML = `
+      <span class="badge badge-sky mono">HK DEPT OF HEALTH / CHP · 2015–2024 MULTI-YEAR MORTALITY TREND</span>
+      <h3 style="font-size:0.95rem;font-weight:800;margin:0.35rem 0 0.7rem;">${T('香港四大主要死因年度死亡人數趨勢 (2015–2024)', 'Hong Kong Top-4 Leading Causes of Death Trend (2015–2024)')}</h3>
+      ${renderTrendSvg({
+        years: ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'],
+        height: 200, yMin: 2500, yMax: 16000,
+        series: [
+          { label: T('惡性腫瘤 (癌症)', 'Malignant Neoplasms'), color: '#e11d48', vals: [14316, 14209, 14354, 14594, 14871, 14805, 15108, 14717, 14867, 15020] },
+          { label: T('肺炎 (Pneumonia)', 'Pneumonia'), color: '#0284c7', vals: [8010, 8256, 8032, 8456, 9217, 9373, 9821, 10540, 11260, 11480] },
+          { label: T('心臟病 (Heart Diseases)', 'Heart Diseases'), color: '#d97706', vals: [6190, 6190, 6136, 6088, 6093, 6561, 6595, 6791, 6910, 7020] },
+          { label: T('腦血管病 (中風)', 'Cerebrovascular (Stroke)'), color: '#059669', vals: [3259, 3221, 3133, 3022, 2975, 3164, 3126, 3056, 3040, 3015] }
+        ]
+      })}
+      <p class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-top:0.5rem;">${T('數據來源：香港衞生署死因登記統計及香港癌症資料統計中心年報（2024 年為暫定/推算值，引用前請核對最新官方出版物）。', 'Sources: HK Dept of Health Death Registration Statistics & HK Cancer Registry Annual Reports (2024 provisional/compiled; verify against latest official releases before citing).')}</p>`;
+  }
+}
+
+/* ---------- 6. BOOTSTRAP 6TH TAB, PLATE STYLE SWITCHER & v7.0 CHROME ---------- */
+const _origSwitchTab7 = switchTab;
+switchTab = function (tabId) {
+  state.tab = tabId;
+  ['anatomy', 'oncology', 'topkillers', 'hospitals', 'calculators', 'ci'].forEach(id => {
+    document.getElementById(`sec-${id}`)?.classList.toggle('hidden', id !== tabId);
+    document.getElementById(`tab-${id}`)?.classList.toggle('active', id === tabId);
+    document.getElementById(`mtab-${id}`)?.classList.toggle('active', id === tabId);
+  });
+  if (tabId === 'ci') renderCiSection();
+};
+
+function bootstrapV7() {
+  // 1. Add 6th tab button (Desktop + Mobile) & section
+  const dNav = document.querySelector('.desktop-nav');
+  if (dNav && !document.getElementById('tab-ci')) {
+    dNav.insertAdjacentHTML('beforeend', `<button type="button" id="tab-ci" class="nav-btn" onclick="switchTab('ci')" data-i18n="tabCi">6. 保險危疾分類</button>`);
+  }
+  const mNav = document.querySelector('.mobile-nav');
+  if (mNav && !document.getElementById('mtab-ci')) {
+    mNav.insertAdjacentHTML('beforeend', `<button type="button" id="mtab-ci" class="nav-btn" onclick="switchTab('ci')" data-i18n="tabCi">6. 保險危疾分類</button>`);
+  }
+  const calcSec = document.getElementById('sec-calculators');
+  if (calcSec && !document.getElementById('sec-ci')) {
+    const s = document.createElement('section');
+    s.id = 'sec-ci';
+    s.className = 'section-stack hidden';
+    calcSec.insertAdjacentElement('afterend', s);
+  }
+  if (I18N.zh) I18N.zh.tabCi = '6. 保險危疾分類';
+  if (I18N.en) I18N.en.tabCi = '6. Critical Illness';
+  applyI18nStatic();
+
+  // 2. Add Realistic Plates / Vector switcher in viewer header
+  const modeGrp = document.getElementById('viewerModeFullBtn')?.parentElement;
+  if (modeGrp && !document.getElementById('styleBtnPlates')) {
+    modeGrp.insertAdjacentHTML('afterend', `
+      <div class="seg-group" title="Switch Realistic Anatomical Plates / Vector Schematic">
+        <button type="button" id="styleBtnPlates" class="seg-btn active" onclick="setStageStyle('plates')" style="font-size:0.7rem;">${T('真實解剖圖', 'Real Plates')}</button>
+        <button type="button" id="styleBtnVector" class="seg-btn" onclick="setStageStyle('vector')" style="font-size:0.7rem;">${T('向量圖', 'Vector')}</button>
+      </div>`);
+  } else if (document.getElementById('styleBtnPlates')) {
+    document.getElementById('styleBtnPlates').textContent = T('真實解剖圖', 'Real Plates');
+    document.getElementById('styleBtnVector').textContent = T('向量圖', 'Vector');
+  }
+
+  // 3. Upgrade branding & references to v7.0
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO7_VERSION} · CLINICAL & ACTUARIAL EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO7_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO7_VERSION} · Clinical & Actuarial Edition`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO7_VERSION}`;
+  const ft = document.getElementById('footTools');
+  if (ft) ft.firstElementChild.textContent = `v${PRO7_VERSION} · ${T('覆核', 'Reviewed')} ${PRO7_DATE}`;
+
+  if (typeof REFS !== 'undefined' && !REFS.some(r => r[0] === 'HKFI CI 2026')) {
+    REFS.unshift(
+      ['HA SOPC Open Data', 'Hospital Authority Hong Kong Open Data: Waiting Time for New Case Booking for Specialist Out-patient Services (01 Oct 2025 – 30 Sep 2026), data.gov.hk.'],
+      ['C&SD 930-92087', 'Census and Statistics Department, HKSAR: Table 930-92087 Hospital Authority Inpatient Bed Occupancy Rates (2024: 87.6%, 2025: 86.9%p).'],
+      ['HKFI CI 2026', 'The Hong Kong Federation of Insurers (HKFI): Best Practice on Standardization of Critical Illness Definitions (16 Major + 5 Minor, effective 1 Sep 2026).']
+    );
+  }
+
+  // 4. Render Real Plate Stage, Epi Trends, CI section
+  buildRealPlateStage();
+  injectEpiTrends();
+  renderCiSection();
+}
+
+const _origRenderAll7 = renderAll;
+renderAll = function () {
+  _origRenderAll7();
+  bootstrapV7();
+};
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(bootstrapV7, 0);
+});
 
 </script>
 </body>
