@@ -1,4 +1,4 @@
-# MediAtlas Pro 8.3 · Clinical, Geospatial & Actuarial Edition
+# MediAtlas Pro 8.4 · Clinical, Geospatial & Actuarial Edition
 
 An interactive bilingual (**繁體中文 / English**) clinical anatomy, pharmacology, epidemiology, public hospital analytics, and critical-illness reference web application.
 
@@ -94,3 +94,9 @@ mediatlas-pro/
 ## Live A&E Waiting Time Charts by Triage CAT & Region (v8.3)
 - Interactive horizontal median + 95th-percentile range bar charts across all **18 HA public A&E hospitals** directly fed by HA's live 15-minute Open Data API (`aedwtdata2-en.json`).
 - Switchable by **Triage Category** (`Cat 4/5` Semi/Non-Urgent hours, `Cat 3` Urgent minutes with **HA 30-min target line**, `Cat 1 & 2` Critical status cards) and **Region** (`All HK`, `HK Island`, `Kowloon`, `New Territories`), with live **Regional Median Comparison** cards and shortest/longest A&E alerts.
+
+
+## Multi-Device Responsive Design (v8.4)
+- **Mobile (`≤ 640px`)**: Zero horizontal overflow, compact single-row header with touch-friendly controls, scrollable 6-tab pill navigation, 3-column 11-system anatomy grid, 270px Leaflet maps, compact A&E horizontal bar grid, and full-width drawers/modals.
+- **Tablet (`641–1279px`)**: 4–6 column anatomy tile grid, 2-column Visual CI dashboard, 330px Leaflet maps, and scrollable tablet tab bar.
+- **Desktop (`≥ 1280px`)**: Single-line 6-tab clinical navigation bar, 3-column Visual CI dashboard, 370px Leaflet maps, and automatic map resize/orientation re-invalidation.
