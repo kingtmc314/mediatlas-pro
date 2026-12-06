@@ -1036,6 +1036,9 @@
     main, section, .med-panel, .med-card, .grid-2, .grid-3, .grid-4, .map-dash-grid, .ci-viz-grid { min-width: 0; }
     .table-wrap, .med-panel > div[style*="overflow-x"] { -webkit-overflow-scrolling: touch; }
     .ae-bar-row { grid-template-columns: 152px 1fr 94px; }
+    .ahop-bar-row { grid-template-columns: 152px 1fr 122px; }
+    .ah-chip { display:inline-flex;align-items:center;padding:0.1rem 0.42rem;border-radius:999px;font-size:0.62rem;font-weight:700;background:var(--bg-subtle);border:1px solid var(--border-subtle);color:var(--text-secondary);white-space:nowrap; }
+    .ah-chip-hydro { background:var(--accent-teal-soft);border-color:rgba(13,148,136,0.32);color:var(--accent-teal); }
     .ddi-trigger-btn { white-space: nowrap; flex-shrink: 0; }
     .header-actions { flex-shrink: 0; }
     #regionalStageWrap { padding-bottom: 3.4rem; }
@@ -1083,6 +1086,7 @@
       .layer-toggle-btn { min-height: 38px; font-size: 0.72rem !important; }
       .leaflet-real-map { height: 270px !important; }
       .ae-bar-row { grid-template-columns: 96px 1fr 78px !important; gap: 0.35rem !important; }
+      .ahop-bar-row { grid-template-columns: 92px 1fr 94px !important; gap: 0.35rem !important; }
       .ddi-drawer { width: 100vw !important; max-width: 100vw !important; }
       .modal-dialog { max-width: 96vw !important; max-height: 92vh !important; border-radius: 1rem !important; }
       table { font-size: 0.72rem !important; }
@@ -1572,8 +1576,8 @@
         <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem;padding-bottom:1.15rem;border-bottom:1px solid var(--border-subtle);">
           <div style="max-width:52rem;">
             <span class="badge badge-emerald mono" style="margin-bottom:0.45rem;">HK HOSPITAL AUTHORITY (7 CLUSTERS) · GLOBAL BENCHMARK</span>
-            <h2 style="font-size:1.4rem;font-weight:800;" data-i18n="hospHeading">香港及全球醫院病床佔用率與專科門診輪候時間</h2>
-            <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;" data-i18n="hospSub">整合醫管局 (HA) 七大聯網內科專科門診 (SOPC) 緊急/半緊急/穩定新症輪候週數、住院病床佔用率及全球醫療體系對比</p>
+            <h2 style="font-size:1.4rem;font-weight:800;" data-i18n="hospHeading">香港及全球醫院病床佔用率、專科門診及專職醫療輪候時間</h2>
+            <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;" data-i18n="hospSub">整合醫管局 (HA) 18 間急症室實時輪候、七大聯網 8 大專科門診 (SOPC)、專職醫療門診 (AHOP：物理治療/職業治療/營養治療) 輪候時間、住院病床佔用率及全球醫療體系對比</p>
           </div>
           <div class="seg-group">
             <button type="button" onclick="selectHospReg('hk')" data-hreg="hk" class="hreg-btn seg-btn active" data-i18n="hospBtnHk">香港 HA 七大聯網</button>
@@ -1836,8 +1840,8 @@
         totRegDeaths: '總登記死亡人數',
         top5Share: '前五大死因比例結構 (Top 5 Share)',
         epiNoteTitle: '流行病學與公共衛生臨床解讀',
-        hospHeading: '香港及全球醫院病床佔用率與專科門診輪候時間',
-        hospSub: '整合醫管局 (HA) 七大聯網內科專科門診 (SOPC) 緊急/半緊急/穩定新症輪候週數、住院病床佔用率及全球醫療體系對比',
+        hospHeading: '香港及全球醫院病床佔用率、專科門診及專職醫療輪候時間',
+        hospSub: '整合醫管局 (HA) 18 間急症室實時輪候、七大聯網 8 大專科門診 (SOPC)、專職醫療門診 (AHOP：物理治療/職業治療/營養治療) 輪候時間、住院病床佔用率及全球醫療體系對比',
         hospBtnHk: '香港 HA 七大聯網',
         hospBtnGlobal: '全球醫療體系對比',
         globalOccTitle: '各國及地區急性病床平均佔用率對比 (%)',
@@ -1919,8 +1923,8 @@
         totRegDeaths: 'Registered Annual Deaths',
         top5Share: 'Top 5 Mortality Share Structure',
         epiNoteTitle: 'Clinical & Public Health Epidemiological Insights',
-        hospHeading: 'Hong Kong & Global Hospital Bed Occupancy & SOPC Wait Tracker',
-        hospSub: 'HK Hospital Authority (HA) 7 Clusters Medicine SOPC urgent/semi-urgent/stable wait times, inpatient occupancy, and global benchmarks',
+        hospHeading: 'Hong Kong & Global Hospital Bed Occupancy, SOPC & Allied Health Wait Tracker',
+        hospSub: 'HK Hospital Authority (HA) live 18-hospital A&E wait times, 7-cluster 8-specialty SOPC & Allied Health (PT/OT/Dietetics) waiting times, inpatient occupancy, and global benchmarks',
         hospBtnHk: 'HK HA 7 Clusters',
         hospBtnGlobal: 'Global Systems Benchmark',
         globalOccTitle: 'Acute Hospital Bed Occupancy Benchmark (%)',
@@ -7110,6 +7114,612 @@ bootstrapV7 = function () {
 </script>
 
 <script>
+/* ==========================================================================
+   MEDIATLAS PRO 8.5 · HK HOSPITAL AUTHORITY ALLIED HEALTH (AHOP) WAIT TIMES
+   - Official HA KPI Report No. 71 (AOM-P2175, Jul 2025 – Jun 2026):
+     Physiotherapy, Occupational Therapy & Dietetics P1/P2/P90 waiting times
+   - Official HA Open Data (ahop-attnd-en.json, FY 2025-26):
+     Per-hospital & per-cluster outpatient availability & attendance volumes
+   - Official HA Hydrotherapy Pool Directory (ha.org.hk Content_ID=10071)
+   ========================================================================== */
+const PRO85_VERSION = '8.5';
+const HA_AHOP_KPI_PERIOD = '2025-07-01 – 2026-06-30';
+let HA_AHOP_FY = '2025-26';
+
+const HA_AHOP_KPI = {
+  PT: {
+    zh: '物理治療 (Physiotherapy)', en: 'Physiotherapy', shortZh: '物理治療 PT', shortEn: 'Physiotherapy',
+    color: '#0284c7',
+    overall: { p1: 98.7, p2: 98.8, p90: 33, prevP90: 34, diff: -1, attnd: 1844491 },
+    clusters: {
+      HKEC: { p1: 99.3, p2: 98.9, p90: 34 },
+      HKWC: { p1: 98.5, p2: 99.5, p90: 16 },
+      KCC:  { p1: 98.5, p2: 99.0, p90: 41 },
+      KEC:  { p1: 98.8, p2: 97.9, p90: 29 },
+      KWC:  { p1: 98.3, p2: 99.2, p90: 32 },
+      NTEC: { p1: 98.6, p2: 99.1, p90: 26 },
+      NTWC: { p1: 99.2, p2: 99.4, p90: 35 }
+    }
+  },
+  OT: {
+    zh: '職業治療 (Occupational Therapy)', en: 'Occupational Therapy', shortZh: '職業治療 OT', shortEn: 'Occupational Therapy',
+    color: '#0d9488',
+    overall: { p1: 99.7, p2: 99.4, p90: 18, prevP90: 20, diff: -2, attnd: 673249 },
+    clusters: {
+      HKEC: { p1: 99.6, p2: 99.0, p90: 25 },
+      HKWC: { p1: 99.9, p2: 99.8, p90: 15 },
+      KCC:  { p1: 99.7, p2: 99.5, p90: 17 },
+      KEC:  { p1: 99.6, p2: 99.5, p90: 17 },
+      KWC:  { p1: 99.9, p2: 99.7, p90: 15 },
+      NTEC: { p1: 99.7, p2: 99.4, p90: 16 },
+      NTWC: { p1: 99.3, p2: 99.4, p90: 20 }
+    }
+  },
+  Diet: {
+    zh: '營養治療 (Dietetics)', en: 'Dietetics', shortZh: '營養治療 Dietetics', shortEn: 'Dietetics',
+    color: '#059669',
+    overall: { p1: 98.6, p2: 99.3, p90: 16, prevP90: 16, diff: 0, attnd: 120070 },
+    clusters: {
+      HKEC: { p1: 99.8, p2: 100.0, p90: 15 },
+      HKWC: { p1: 99.9, p2: 99.9, p90: 10 },
+      KCC:  { p1: 99.3, p2: 99.4, p90: 12 },
+      KEC:  { p1: 97.2, p2: 98.3, p90: 16 },
+      KWC:  { p1: 99.1, p2: 99.8, p90: 14 },
+      NTEC: { p1: 97.4, p2: 99.3, p90: 17 },
+      NTWC: { p1: 98.0, p2: 98.8, p90: 16 }
+    }
+  }
+};
+
+const HA_AHOP_CLUSTER_ATTND = {
+  HKEC: { PT: 202864, OT: 76788,  Diet: 13275, total: 422118 },
+  HKWC: { PT: 118438, OT: 46046,  Diet: 9775,  total: 310711 },
+  KCC:  { PT: 446668, OT: 116419, Diet: 23587, total: 784306 },
+  KEC:  { PT: 289708, OT: 121997, Diet: 14644, total: 582855 },
+  KWC:  { PT: 251708, OT: 121690, Diet: 22908, total: 577801 },
+  NTEC: { PT: 306150, OT: 113616, Diet: 16499, total: 611834 },
+  NTWC: { PT: 228955, OT: 76693,  Diet: 19382, total: 487383 }
+};
+
+const HA_AHOP_HOSPITALS = {
+  PYNEH: { PT: 119211, OT: 55300, Diet: 9163,  ST: 4156, Pod: 7024,  CP: 13365, PO: 13983, Aud: 14939, total: 258863, hydro: true },
+  RTSKH: { PT: 62693,  OT: 18324, Diet: 2785,  ST: 2270, Pod: 6546,  CP: 651,   PO: 5136,  Aud: 868,   total: 105861, hydro: true },
+  SJH:   { PT: 7484,   OT: 1839,  Diet: 22,    ST: 124,  Pod: 296,   CP: 0,     PO: 232,   Aud: 0,     total: 9997,   hydro: false },
+  QMH:   { PT: 1361,   OT: 3391,  Diet: 7413,  ST: 7108, Pod: 8333,  CP: 8363,  PO: 9988,  Aud: 6655,  total: 65672,  hydro: false },
+  TWH:   { PT: 0,      OT: 0,     Diet: 1470,  ST: 0,    Pod: 1686,  CP: 1100,  PO: 0,     Aud: 8107,  total: 16550,  hydro: false },
+  QEH:   { PT: 162943, OT: 49761, Diet: 8356,  ST: 5430, Pod: 9712,  CP: 5176,  PO: 11626, Aud: 19660, total: 291701, hydro: true },
+  KWH:   { PT: 118125, OT: 29211, Diet: 9752,  ST: 2630, Pod: 6902,  CP: 1798,  PO: 6663,  Aud: 1045,  total: 189710, hydro: false },
+  HKCH:  { PT: 6319,   OT: 2275,  Diet: 1454,  ST: 949,  Pod: 0,     CP: 1279,  PO: 1498,  Aud: 929,   total: 21954,  hydro: false },
+  UCH:   { PT: 92973,  OT: 51068, Diet: 8596,  ST: 5098, Pod: 10091, CP: 11131, PO: 11188, Aud: 0,     total: 233367, hydro: true },
+  TKOH:  { PT: 139318, OT: 50514, Diet: 5653,  ST: 2839, Pod: 6069,  CP: 3023,  PO: 12136, Aud: 16892, total: 259639, hydro: true },
+  PMH:   { PT: 69704,  OT: 42506, Diet: 10165, ST: 4347, Pod: 4309,  CP: 4629,  PO: 735,   Aud: 0,     total: 144727, hydro: true },
+  CMC:   { PT: 61387,  OT: 18530, Diet: 5754,  ST: 1385, Pod: 4542,  CP: 2256,  PO: 4812,  Aud: 3107,  total: 166077, hydro: true },
+  YCH:   { PT: 90185,  OT: 23101, Diet: 4876,  ST: 2261, Pod: 7009,  CP: 768,   PO: 8367,  Aud: 15522, total: 165281, hydro: false },
+  NLTH:  { PT: 27870,  OT: 15746, Diet: 1400,  ST: 851,  Pod: 2362,  CP: 783,   PO: 0,     Aud: 0,     total: 49847,  hydro: false },
+  PWH:   { PT: 143265, OT: 46849, Diet: 10226, ST: 8455, Pod: 6262,  CP: 8323,  PO: 14572, Aud: 16223, total: 294473, hydro: true },
+  AHNH:  { PT: 80648,  OT: 31911, Diet: 2759,  ST: 2239, Pod: 4602,  CP: 7369,  PO: 4094,  Aud: 8637,  total: 168930, hydro: true },
+  NDH:   { PT: 65401,  OT: 32697, Diet: 3514,  ST: 2057, Pod: 4627,  CP: 1909,  PO: 5720,  Aud: 0,     total: 123958, hydro: false },
+  TMH:   { PT: 138132, OT: 46716, Diet: 12123, ST: 9247, Pod: 10785, CP: 7604,  PO: 20319, Aud: 19096, total: 269184, hydro: false },
+  POH:   { PT: 71450,  OT: 9159,  Diet: 4120,  ST: 892,  Pod: 5452,  CP: 492,   PO: 6546,  Aud: 2136,  total: 115810, hydro: true },
+  TSWH:  { PT: 19373,  OT: 5206,  Diet: 1531,  ST: 1936, Pod: 2745,  CP: 608,   PO: 3919,  Aud: 0,     total: 35670,  hydro: false }
+};
+
+const HA_AHOP_OTHER_DEPTS = [
+  { key: 'ST',  shortZh: '言語', shortEn: 'ST',  zh: '言語治療', en: 'Speech Therapy' },
+  { key: 'Pod', shortZh: '足病', shortEn: 'Pod', zh: '足病診療', en: 'Podiatry' },
+  { key: 'CP',  shortZh: '心理', shortEn: 'CP',  zh: '臨床心理', en: 'Clinical Psychology' },
+  { key: 'PO',  shortZh: '矯形', shortEn: 'P&O', zh: '義肢及矯形', en: 'Prosthetics & Orthotics' },
+  { key: 'Aud', shortZh: '聽力', shortEn: 'Aud', zh: '聽力學', en: 'Audiology' }
+];
+
+state.ahopDisc = 'PT';       // 'PT' | 'OT' | 'Diet' | 'ALL'
+state.ahopRegion = 'ALL';    // 'ALL' | 'HKI' | 'KLN' | 'NT'
+state.ahopExpanded = { HKEC: true, HKWC: true, KCC: true, KEC: true, KWC: true, NTEC: true, NTWC: true };
+
+function setAhopDisc(d) {
+  state.ahopDisc = d;
+  renderAhopPanel();
+  if (state.haMapMetric === 'ahop') renderHaMapDashboard();
+}
+function setAhopRegion(rg) {
+  state.ahopRegion = rg;
+  renderAhopPanel();
+}
+function toggleAhopCluster(code) {
+  state.ahopExpanded[code] = !state.ahopExpanded[code];
+  renderAhopPanel();
+}
+function toggleAllAhopClusters(open) {
+  HA_CLUSTERS_DETAIL.forEach(c => { state.ahopExpanded[c.code] = open; });
+  renderAhopPanel();
+}
+
+function ahopWaitColor(disc, p90) {
+  if (disc === 'PT') return p90 >= 35 ? '#e11d48' : (p90 >= 25 ? '#d97706' : '#059669');
+  return p90 >= 20 ? '#e11d48' : (p90 >= 15 ? '#d97706' : '#059669');
+}
+
+function ahopYoYBadge(diff) {
+  if (diff < 0) return `<span class="badge badge-emerald mono" style="font-size:0.62rem;">${diff}w YoY</span>`;
+  if (diff > 0) return `<span class="badge badge-crimson mono" style="font-size:0.62rem;">+${diff}w YoY</span>`;
+  return `<span class="badge badge-neutral mono" style="font-size:0.62rem;">${T('持平 0w YoY', '0w YoY')}</span>`;
+}
+
+function buildOtherAhopChips(hAtt, hydro) {
+  const chips = [];
+  if (hAtt) {
+    HA_AHOP_OTHER_DEPTS.forEach(d => {
+      const cnt = hAtt[d.key] || 0;
+      if (cnt > 0) {
+        chips.push(`<span class="ah-chip" title="${T(d.zh, d.en)} · FY ${HA_AHOP_FY}: ${cnt.toLocaleString()} ${T('門診人次', 'attendances')}">${T(d.shortZh, d.shortEn)}</span>`);
+      }
+    });
+  }
+  if (hydro) {
+    chips.push(`<span class="ah-chip ah-chip-hydro" title="${T('醫管局官方指定設有物理治療水療池之醫院', 'HA designated hospital with Physiotherapy Hydrotherapy Pool')}">${T('水療池', 'Hydro')}</span>`);
+  }
+  return chips.length ? `<div style="display:flex;flex-wrap:wrap;gap:0.25rem;">${chips.join('')}</div>` : `<span style="color:var(--text-muted);font-size:0.7rem;">—</span>`;
+}
+
+function renderAhopPanel() {
+  const sec = document.getElementById('sec-hospitals');
+  if (!sec) return;
+  let host = document.getElementById('haAlliedHealthPanel');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'haAlliedHealthPanel';
+    host.className = 'med-panel';
+    host.style.cssText = 'padding:1.25rem;';
+    const anchor = document.getElementById('haAeChartPanel') || document.getElementById('haMapDashboard');
+    if (anchor) anchor.insertAdjacentElement('afterend', host);
+    else sec.appendChild(host);
+  }
+  if (state.hospReg !== 'hk') {
+    host.classList.add('hidden');
+    return;
+  }
+  host.classList.remove('hidden');
+
+  const disc = state.ahopDisc || 'PT';
+  const isAll = disc === 'ALL';
+  const activeDisc = isAll ? 'PT' : disc;
+  const discObj = HA_AHOP_KPI[activeDisc] || HA_AHOP_KPI.PT;
+
+  const discBtns = [
+    ['PT',   '物理治療 (PT)',      'Physiotherapy (PT)'],
+    ['OT',   '職業治療 (OT)',      'Occupational Therapy (OT)'],
+    ['Diet', '營養治療 (Diet)',    'Dietetics'],
+    ['ALL',  '三科總覽 (All 3)',   'All 3 Disciplines']
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="setAhopDisc('${k}')" class="seg-btn ${disc === k ? 'active' : ''}" style="font-size:0.71rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  const regBtns = [
+    ['ALL', '全港 20 院', 'All 20 Hospitals'],
+    ['HKI', '港島區',     'HK Island'],
+    ['KLN', '九龍區',     'Kowloon'],
+    ['NT',  '新界區',     'New Territories']
+  ].map(([k, zh, en]) =>
+    `<button type="button" onclick="setAhopRegion('${k}')" class="seg-btn ${state.ahopRegion === k ? 'active' : ''}" style="font-size:0.71rem;">${T(zh, en)}</button>`
+  ).join('');
+
+  // 3 KPI Summary Cards (PT / OT / Dietetics)
+  const kpiCardsHtml = ['PT', 'OT', 'Diet'].map(k => {
+    const obj = HA_AHOP_KPI[k];
+    const ov = obj.overall;
+    const active = disc === k || disc === 'ALL';
+    const ring = disc === k ? `border:2px solid ${obj.color};box-shadow:0 0 0 3px rgba(2,132,199,0.08);` : (active ? 'border:1px solid var(--border-main);' : '');
+    return `<div onclick="setAhopDisc('${k}')" class="med-card" style="padding:0.9rem 1rem;cursor:pointer;transition:all 0.15s ease;${ring}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+        <span style="font-size:0.78rem;font-weight:800;color:var(--text-main);">${T(obj.shortZh, obj.shortEn)}</span>
+        ${ahopYoYBadge(ov.diff)}
+      </div>
+      <div style="display:flex;align-items:baseline;gap:0.45rem;margin:0.32rem 0 0.25rem;">
+        <span class="mono" style="font-size:1.45rem;font-weight:800;color:${obj.color};">${ov.p90}</span>
+        <span style="font-size:0.74rem;font-weight:700;color:var(--text-secondary);">${T('週 (全港穩定 P90)', 'wks (HA Routine P90)')}</span>
+      </div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-muted);line-height:1.45;">
+        P1 (≤2w): <strong style="color:var(--accent-emerald);">${ov.p1}%</strong> · P2 (≤8w): <strong style="color:var(--accent-amber);">${ov.p2}%</strong><br/>
+        FY ${HA_AHOP_FY} ${T('門診總人次', 'Outpatient')}: <strong>${ov.attnd.toLocaleString()}</strong>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Filtered clusters
+  const clusters = HA_CLUSTERS_DETAIL.filter(c => state.ahopRegion === 'ALL' || c.region === state.ahopRegion);
+
+  // Left visualization card: Cluster horizontal bar chart
+  let chartHtml = '';
+  if (!isAll) {
+    const ovP90 = discObj.overall.p90;
+    const maxW = disc === 'PT' ? Math.max(46, ovP90 + 12) : Math.max(30, ovP90 + 12);
+    const refPct = Math.min(96, (ovP90 / maxW) * 100);
+    const sorted = [...clusters].sort((a, b) => discObj.clusters[b.code].p90 - discObj.clusters[a.code].p90);
+
+    chartHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem;">
+        <div class="mono" style="font-size:0.68rem;font-weight:700;color:${discObj.color};">
+          ${T(`${discObj.shortZh} · 七大聯網例行新症 P90 輪候對比 (週)`, `${discObj.en} · Cluster Routine P90 Wait (weeks)`)}
+        </div>
+        <span class="mono" style="font-size:0.64rem;color:var(--accent-crimson);font-weight:700;">┆ ${T('全港均值', 'HA Overall')}: ${ovP90}w</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.48rem;">
+        ${sorted.map(c => {
+          const w = discObj.clusters[c.code];
+          const col = ahopWaitColor(disc, w.p90);
+          const barPct = Math.min(100, (w.p90 / maxW) * 100);
+          return `<button type="button" onclick="state.ahopExpanded['${c.code}']=true;renderAhopPanel();document.getElementById('ahopClusterRow_${c.code}')?.scrollIntoView({behavior:'smooth',block:'center'});" class="ahop-bar-row" style="display:grid;align-items:center;gap:0.55rem;width:100%;border:none;background:transparent;padding:0.22rem 0.25rem;border-radius:0.45rem;cursor:pointer;text-align:left;" onmouseover="this.style.background='var(--bg-subtle)'" onmouseout="this.style.background='transparent'">
+            <div style="font-size:0.73rem;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <span class="mono" style="color:${col};font-weight:800;margin-right:0.28rem;">${c.code}</span>${T(c.zh.split(' (')[0], c.code)}
+            </div>
+            <div style="position:relative;height:14px;background:var(--bg-subtle);border-radius:999px;overflow:hidden;">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${barPct.toFixed(1)}%;background:${col};border-radius:999px;"></div>
+              <div style="position:absolute;left:${refPct.toFixed(1)}%;top:0;bottom:0;width:1.5px;background:var(--accent-crimson);opacity:0.75;"></div>
+            </div>
+            <div class="mono" style="font-size:0.66rem;font-weight:800;color:${col};text-align:right;white-space:nowrap;">${w.p90}w · P1 ${w.p1}%</div>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="mono" style="font-size:0.63rem;color:var(--text-muted);margin-top:0.55rem;line-height:1.45;">
+        ${T('點擊聯網條形圖可於下方專職醫療分院明細表展開定位該聯網。', 'Click any cluster bar to expand and jump to its hospitals in the table below.')}
+      </div>`;
+  } else {
+    chartHtml = `
+      <div class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-primary);margin-bottom:0.5rem;">
+        ${T('三大專職醫療 (PT / OT / Dietetics) 各聯網穩定新症 P90 週數並排對比', '3-Discipline Cluster Routine P90 Wait Comparison (weeks)')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.55rem;">
+        ${clusters.map(c => {
+          const pW = HA_AHOP_KPI.PT.clusters[c.code].p90;
+          const oW = HA_AHOP_KPI.OT.clusters[c.code].p90;
+          const dW = HA_AHOP_KPI.Diet.clusters[c.code].p90;
+          return `<div onclick="state.ahopExpanded['${c.code}']=true;renderAhopPanel();document.getElementById('ahopClusterRow_${c.code}')?.scrollIntoView({behavior:'smooth',block:'center'});" style="cursor:pointer;padding:0.45rem 0.55rem;border-radius:0.65rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.28rem;">
+              <strong style="font-size:0.74rem;"><span class="mono" style="color:var(--accent-primary);margin-right:0.3rem;">${c.code}</span>${T(c.zh.split(' (')[0], c.en.split(' (')[0])}</strong>
+              <span class="mono" style="font-size:0.64rem;color:var(--text-muted);">PT ${pW}w · OT ${oW}w · Diet ${dW}w</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.35rem;">
+              <div class="bar-track" style="height:7px;" title="PT: ${pW}w"><div class="bar-fill" style="width:${Math.min(100, (pW / 45) * 100).toFixed(1)}%;background:#0284c7;"></div></div>
+              <div class="bar-track" style="height:7px;" title="OT: ${oW}w"><div class="bar-fill" style="width:${Math.min(100, (oW / 45) * 100).toFixed(1)}%;background:#0d9488;"></div></div>
+              <div class="bar-track" style="height:7px;" title="Dietetics: ${dW}w"><div class="bar-fill" style="width:${Math.min(100, (dW / 45) * 100).toFixed(1)}%;background:#059669;"></div></div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.7rem;margin-top:0.55rem;font-size:0.64rem;color:var(--text-muted);" class="mono">
+        <span><i style="display:inline-block;width:9px;height:6px;background:#0284c7;border-radius:3px;margin-right:4px;"></i>PT (${T('物理治療', 'Physio')})</span>
+        <span><i style="display:inline-block;width:9px;height:6px;background:#0d9488;border-radius:3px;margin-right:4px;"></i>OT (${T('職業治療', 'Occup.')})</span>
+        <span><i style="display:inline-block;width:9px;height:6px;background:#059669;border-radius:3px;margin-right:4px;"></i>Diet (${T('營養治療', 'Dietetics')})</span>
+      </div>`;
+  }
+
+  // Right guide / benchmark card
+  const allClSorted = [...HA_CLUSTERS_DETAIL].sort((a, b) => discObj.clusters[a.code].p90 - discObj.clusters[b.code].p90);
+  const fastestCl = allClSorted[0];
+  const longestCl = allClSorted[allClSorted.length - 1];
+
+  const guideHtml = `
+    <div class="mono" style="font-size:0.68rem;font-weight:700;color:var(--accent-primary);">
+      ${T('聯網對比摘要與 HA Go「預約通」指引', 'Cluster Benchmark & HA Go Booking Guide')}
+    </div>
+    <div style="padding:0.6rem 0.75rem;border-radius:0.75rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);font-size:0.72rem;line-height:1.55;">
+      <div style="font-size:0.65rem;font-weight:700;color:var(--text-muted);margin-bottom:0.25rem;" class="mono">
+        ${T(`${discObj.shortZh} · 最短 vs 最長聯網 (P90)`, `${discObj.en} · Shortest vs Longest Cluster (P90)`)}
+      </div>
+      <div><span style="color:var(--accent-emerald);font-weight:800;">● ${T('最快聯網', 'Shortest')}:</span> <strong>${T(fastestCl.zh.split(' (')[0], fastestCl.code)}</strong> (<span class="mono" style="font-weight:800;">${discObj.clusters[fastestCl.code].p90} ${T('週', 'wks')}</span>)</div>
+      <div><span style="color:var(--accent-crimson);font-weight:800;">● ${T('最長聯網', 'Longest')}:</span> <strong>${T(longestCl.zh.split(' (')[0], longestCl.code)}</strong> (<span class="mono" style="font-weight:800;">${discObj.clusters[longestCl.code].p90} ${T('週', 'wks')}</span>)</div>
+    </div>
+    <div style="padding:0.6rem 0.75rem;border-radius:0.75rem;background:var(--accent-primary-soft);font-size:0.71rem;line-height:1.55;">
+      <div style="font-weight:800;color:var(--accent-primary);margin-bottom:0.2rem;">${T('HA 專職醫療門診分流標準', 'HA AHOP Triage Benchmarks')}</div>
+      <div class="mono" style="font-size:0.65rem;color:var(--text-secondary);">
+        • P1 ${T('緊急新症', 'Urgent')}: <strong>≤ 2 ${T('週', 'wks')}</strong> (${T('達標率', 'Met')} ${discObj.overall.p1}%)<br/>
+        • P2 ${T('半緊急新症', 'Semi-urgent')}: <strong>≤ 8 ${T('週', 'wks')}</strong> (${T('達標率', 'Met')} ${discObj.overall.p2}%)<br/>
+        • Routine ${T('例行/穩定新症', 'Stable')}: <strong>P90 = ${discObj.overall.p90} ${T('週', 'wks')}</strong>
+      </div>
+    </div>
+    <div style="font-size:0.7rem;color:var(--text-secondary);line-height:1.55;">
+      <strong style="color:var(--text-main);">${T('HA Go「預約通 (BookHA)」支援轉介預約之專職醫療 (7 項)', '7 AHOP Services Bookable via HA Go “BookHA”')}:</strong><br/>
+      <span style="color:var(--text-muted);">${T('物理治療、職業治療、營養治療、足病診療、義肢及矯形、言語治療、臨床心理服務（須持醫管局轉介信）。', 'Physiotherapy, Occupational Therapy, Dietetics, Podiatry, Prosthetics & Orthotics, Speech Therapy, Clinical Psychology (with HA referral letter).')}</span>
+    </div>
+    <div style="font-size:0.66rem;color:var(--text-muted);padding-top:0.4rem;border-top:1px solid var(--border-subtle);line-height:1.45;">
+      ${T('透明口徑提示：醫管局 KPI 年報僅為物理治療、職業治療及營養治療公布 P1/P2/P90 輪候時間；其餘專職醫療（言語、足病、心理、矯形、聽力）於下表顯示各醫院官方門診有否提供及 FY ' + HA_AHOP_FY + ' 就診人次。', 'Transparency: Official HA KPIs publish P1/P2/P90 waiting times for PT, OT & Dietetics only. Other AHOP services display verified per-hospital clinic availability & FY ' + HA_AHOP_FY + ' attendances.')}
+    </div>`;
+
+  // Table headers and rows
+  const tableHeadHtml = isAll
+    ? `<tr>
+        <th>${T('聯網 / 醫院 (點擊展開)', 'Cluster / Hospital (click to expand)')}</th>
+        <th>${T(`分區 / FY ${HA_AHOP_FY} 專職醫療總人次`, `District / FY ${HA_AHOP_FY} AHOP Total`)}</th>
+        <th>${T('物理治療 PT (P90)', 'Physiotherapy (P90)')}</th>
+        <th>${T('職業治療 OT (P90)', 'Occupational Therapy (P90)')}</th>
+        <th>${T('營養治療 Diet (P90)', 'Dietetics (P90)')}</th>
+        <th>${T('其他專職醫療服務 & 水療池', 'Other AHOP Services & Hydro')}</th>
+      </tr>`
+    : `<tr>
+        <th>${T('聯網 / 醫院 (點擊展開)', 'Cluster / Hospital (click to expand)')}</th>
+        <th>${T(`分區 / FY ${HA_AHOP_FY} 該科人次`, `District / FY ${HA_AHOP_FY} Attnd`)}</th>
+        <th>${T('緊急 P1 (≤2 週達標)', 'Urgent P1 (≤2w)')}</th>
+        <th>${T('半緊急 P2 (≤8 週達標)', 'Semi-Urgent P2 (≤8w)')}</th>
+        <th>${T('例行/穩定 P90 輪候', 'Routine P90 Wait')}</th>
+        <th>${T('該院其他專職醫療服務', 'Other AHOP Services')}</th>
+      </tr>`;
+
+  const tableRows = [];
+  clusters.forEach(c => {
+    const open = !!state.ahopExpanded[c.code];
+    const clAtt = HA_AHOP_CLUSTER_ATTND[c.code] || { PT: 0, OT: 0, Diet: 0, total: 0 };
+    if (isAll) {
+      const pW = HA_AHOP_KPI.PT.clusters[c.code].p90;
+      const oW = HA_AHOP_KPI.OT.clusters[c.code].p90;
+      const dW = HA_AHOP_KPI.Diet.clusters[c.code].p90;
+      tableRows.push(`<tr id="ahopClusterRow_${c.code}" onclick="toggleAhopCluster('${c.code}')" style="cursor:pointer;background:var(--bg-subtle);">
+        <td style="font-weight:800;">
+          <span class="mono" style="display:inline-block;width:1.1rem;color:var(--accent-primary);">${open ? '▾' : '▸'}</span>
+          ${T(c.zh, c.en)} <span class="badge badge-neutral mono" style="margin-left:0.35rem;font-size:0.64rem;">${c.hospitals.length} ${T('間醫院', 'hospitals')}</span>
+        </td>
+        <td class="mono" style="font-weight:700;">${(clAtt.total || 0).toLocaleString()} <span style="font-size:0.65rem;color:var(--text-muted);">${T('總人次', 'visits')}</span></td>
+        <td class="mono" style="font-weight:800;color:${ahopWaitColor('PT', pW)};">${pW} ${T('週', 'wks')}</td>
+        <td class="mono" style="font-weight:800;color:${ahopWaitColor('OT', oW)};">${oW} ${T('週', 'wks')}</td>
+        <td class="mono" style="font-weight:800;color:${ahopWaitColor('Diet', dW)};">${dW} ${T('週', 'wks')}</td>
+        <td style="font-size:0.68rem;color:var(--text-muted);">${T('點擊展開查看 5 項專職醫療及水療池', 'Expand for 5 AHOP depts & hydrotherapy')}</td>
+      </tr>`);
+    } else {
+      const w = discObj.clusters[c.code];
+      const col = ahopWaitColor(disc, w.p90);
+      const maxBar = disc === 'PT' ? 45 : 30;
+      const barPct = Math.min(100, Math.round((w.p90 / maxBar) * 100));
+      const discAtt = clAtt[disc] || 0;
+      tableRows.push(`<tr id="ahopClusterRow_${c.code}" onclick="toggleAhopCluster('${c.code}')" style="cursor:pointer;background:var(--bg-subtle);">
+        <td style="font-weight:800;">
+          <span class="mono" style="display:inline-block;width:1.1rem;color:var(--accent-primary);">${open ? '▾' : '▸'}</span>
+          ${T(c.zh, c.en)} <span class="badge badge-neutral mono" style="margin-left:0.35rem;font-size:0.64rem;">${c.hospitals.length} ${T('間醫院', 'hospitals')}</span>
+        </td>
+        <td class="mono" style="font-weight:700;">${discAtt.toLocaleString()} <span style="font-size:0.65rem;color:var(--text-muted);">${T('聯網人次', 'cluster visits')}</span></td>
+        <td class="mono" style="font-weight:700;color:var(--accent-emerald);">${w.p1}%</td>
+        <td class="mono" style="font-weight:700;color:var(--accent-amber);">${w.p2}%</td>
+        <td><div style="display:flex;align-items:center;gap:0.45rem;"><span class="mono" style="font-weight:800;color:${col};min-width:3.2rem;">${w.p90} ${T('週', 'wks')}</span><div class="bar-track" style="width:54px;height:6px;"><div class="bar-fill" style="width:${barPct}%;background:${col};"></div></div></div></td>
+        <td style="font-size:0.68rem;color:var(--text-muted);">${T('聯網官方 P90 · 展開查閱各院門診', 'Cluster P90 · expand hospitals')}</td>
+      </tr>`);
+    }
+
+    if (open) {
+      c.hospitals.forEach(h => {
+        const hAtt = HA_AHOP_HOSPITALS[h.code] || {};
+        const chipsHtml = buildOtherAhopChips(hAtt, !!hAtt.hydro);
+        const mapJumpBtn = `<button type="button" onclick="event.stopPropagation();selectHaMapHosp('${h.code}');document.getElementById('haMapDashboard')?.scrollIntoView({behavior:'smooth'});" class="badge badge-sky mono" title="${T('於上方地圖定位此醫院', 'Locate on map above')}" style="font-size:0.64rem;margin-right:0.35rem;border:none;cursor:pointer;">${h.code}</button>`;
+        if (isAll) {
+          const pW = HA_AHOP_KPI.PT.clusters[c.code].p90;
+          const oW = HA_AHOP_KPI.OT.clusters[c.code].p90;
+          const dW = HA_AHOP_KPI.Diet.clusters[c.code].p90;
+          const ptCell = (hAtt.PT || 0) > 0
+            ? `<span class="mono" style="font-weight:700;color:${ahopWaitColor('PT', pW)};">${pW} ${T('週', 'wks')} *</span><div class="mono" style="font-size:0.62rem;color:var(--text-muted);">${hAtt.PT.toLocaleString()}</div>`
+            : `<span style="color:var(--text-muted);font-size:0.71rem;">${T('不設該門診', 'No OP clinic')}</span>`;
+          const otCell = (hAtt.OT || 0) > 0
+            ? `<span class="mono" style="font-weight:700;color:${ahopWaitColor('OT', oW)};">${oW} ${T('週', 'wks')} *</span><div class="mono" style="font-size:0.62rem;color:var(--text-muted);">${hAtt.OT.toLocaleString()}</div>`
+            : `<span style="color:var(--text-muted);font-size:0.71rem;">${T('不設該門診', 'No OP clinic')}</span>`;
+          const dCell = (hAtt.Diet || 0) > 0
+            ? `<span class="mono" style="font-weight:700;color:${ahopWaitColor('Diet', dW)};">${dW} ${T('週', 'wks')} *</span><div class="mono" style="font-size:0.62rem;color:var(--text-muted);">${hAtt.Diet.toLocaleString()}</div>`
+            : `<span style="color:var(--text-muted);font-size:0.71rem;">${T('不設該門診', 'No OP clinic')}</span>`;
+          tableRows.push(`<tr style="font-size:0.78rem;">
+            <td style="padding-left:2rem;">${mapJumpBtn}<strong>${T(h.zh, h.en)}</strong></td>
+            <td style="font-size:0.74rem;color:var(--text-secondary);">${T(h.distZh, h.distEn)} · <span class="mono">${(hAtt.total || 0).toLocaleString()}</span></td>
+            <td>${ptCell}</td>
+            <td>${otCell}</td>
+            <td>${dCell}</td>
+            <td>${chipsHtml}</td>
+          </tr>`);
+        } else {
+          const w = discObj.clusters[c.code];
+          const col = ahopWaitColor(disc, w.p90);
+          const cnt = hAtt[disc] || 0;
+          const hasClinic = cnt > 0;
+          tableRows.push(`<tr style="font-size:0.78rem;">
+            <td style="padding-left:2rem;">${mapJumpBtn}<strong>${T(h.zh, h.en)}</strong></td>
+            <td style="font-size:0.74rem;color:var(--text-secondary);">${T(h.distZh, h.distEn)} · <span class="mono">${hasClinic ? cnt.toLocaleString() : '0'}</span></td>
+            <td class="mono" style="color:${hasClinic ? 'var(--accent-emerald)' : 'var(--text-muted)'};font-weight:700;">${hasClinic ? `${w.p1}%` : '—'}</td>
+            <td class="mono" style="color:${hasClinic ? 'var(--accent-amber)' : 'var(--text-muted)'};font-weight:700;">${hasClinic ? `${w.p2}%` : '—'}</td>
+            <td class="mono" style="font-weight:700;color:${hasClinic ? col : 'var(--text-muted)'};">${hasClinic ? `${w.p90} ${T('週', 'wks')} *` : T('不設該門診', 'No OP clinic')}</td>
+            <td>${chipsHtml}</td>
+          </tr>`);
+        }
+      });
+    }
+  });
+
+  host.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+      <div>
+        <span class="badge badge-teal mono">HA KPI REPORT NO. 71 (AOM-P2175) · JUL 2025 – JUN 2026 · OPEN DATA FY ${HA_AHOP_FY}</span>
+        <h3 style="font-size:1.05rem;font-weight:800;margin-top:0.3rem;">${T('全港 20 間公立醫院專職醫療服務輪候時間與門診服務一覽', 'HK 20-Hospital Allied Health Services (AHOP) Waiting Times & Clinics')}</h3>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.4rem;">
+        <div class="seg-group">${discBtns}</div>
+        <div class="seg-group">${regBtns}</div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:0.9rem;">${kpiCardsHtml}</div>
+
+    <div class="map-dash-grid" style="margin-bottom:0.95rem;">
+      <div class="med-card" style="padding:1rem;">${chartHtml}</div>
+      <div class="med-card" style="padding:1rem;display:flex;flex-direction:column;gap:0.6rem;">${guideHtml}</div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.55rem;">
+      <span class="mono" style="font-size:0.68rem;color:var(--text-muted);">
+        ${T('點擊聯網列展開／收合 · 點擊醫院代號可定位上方地圖', 'Click cluster row to expand/collapse · Click hospital code to locate on map')}
+      </span>
+      <div style="display:flex;gap:0.35rem;">
+        <button type="button" class="ddi-trigger-btn" style="padding:0.25rem 0.6rem;font-size:0.7rem;" onclick="toggleAllAhopClusters(true)">${T('展開全部分院', 'Expand All Hospitals')}</button>
+        <button type="button" class="ddi-trigger-btn" style="padding:0.25rem 0.6rem;font-size:0.7rem;" onclick="toggleAllAhopClusters(false)">${T('收合分院', 'Collapse All')}</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="clinical-table">
+        <thead>${tableHeadHtml}</thead>
+        <tbody>${tableRows.join('')}</tbody>
+      </table>
+    </div>
+
+    <p class="mono" style="font-size:0.66rem;color:var(--text-muted);margin-top:0.7rem;line-height:1.55;">
+      ${T(
+        `*註：專職醫療門診 (AHOP) 輪候時間依據醫管局第 71 號 KPI 報告 (AOM-P2175，統計期 ${HA_AHOP_KPI_PERIOD}) 以「醫院聯網」為單位公布（港島東及港島西於 2026 年 4 月 1 日合併為港島聯網，統計報告暫維持七聯網口徑）。各醫院門診服務提供及 FY ${HA_AHOP_FY} 就診人次源自醫管局開放數據 ahop-attnd-en.json；水療池名單源自醫管局專職醫療服務指引 (Content_ID=10071)。個別醫院如東華醫院主要提供營養治療/足病/聽力/心理門診，港島西聯網門診物理治療及職業治療主要由戴麟趾康復中心及麥理浩復康院承擔；九龍中聯網亦設有九龍醫院康復門診。`,
+        `*Note: Official HA Allied Health Outpatient (AHOP) waiting times are published at Cluster level in HA KPI Report No. 71 (AOM-P2175, ${HA_AHOP_KPI_PERIOD}; HKEC & HKWC integrated into HKIC on 1 Apr 2026 while legacy 7-cluster reporting continues through 2026/27). Per-hospital clinic availability and FY ${HA_AHOP_FY} attendance volumes come from HA Open Data ahop-attnd-en.json; hydrotherapy pool locations follow HA Allied Health Services (Content_ID=10071). Regional rehab centres (e.g. David Trench Rehabilitation Centre & MacLehose Medical Rehabilitation Centre in HKWC; Kowloon Hospital in KCC) serve cluster outpatient PT/OT demand.`
+      )}
+    </p>`;
+}
+
+/* Integrate Allied Health into HK 20-Hospital Leaflet Map Dashboard */
+const _origRenderHaMap85 = renderHaMapDashboard;
+renderHaMapDashboard = function () {
+  _origRenderHaMap85();
+  if (state.hospReg !== 'hk') return;
+  const host = document.getElementById('haMapDashboard');
+  if (!host) return;
+
+  const seg = host.querySelector('.seg-group');
+  if (seg && !seg.querySelector('[data-m="ahop"]')) {
+    const btn = `<button type="button" data-m="ahop" onclick="state.haMapMetric='ahop';renderHaMapDashboard()" class="seg-btn ${state.haMapMetric === 'ahop' ? 'active' : ''}" style="font-size:0.71rem;">${T('專職醫療 (AHOP)', 'Allied Health (AHOP)')}</button>`;
+    const waitBtn = seg.querySelector('[data-m="wait"]');
+    if (waitBtn) waitBtn.insertAdjacentHTML('afterend', btn);
+    else seg.insertAdjacentHTML('beforeend', btn);
+  }
+
+  const curCode = state.haSelectedHosp || 'QEH';
+  const curCl = HA_CLUSTERS_DETAIL.find(c => c.hospitals.some(h => h.code === curCode)) || HA_CLUSTERS_DETAIL[0];
+  const hAtt = HA_AHOP_HOSPITALS[curCode] || {};
+  const card = host.querySelector('.map-dash-grid .med-card');
+  if (card && !card.querySelector('.ahop-hosp-box')) {
+    const ptP90 = HA_AHOP_KPI.PT.clusters[curCl.code].p90;
+    const otP90 = HA_AHOP_KPI.OT.clusters[curCl.code].p90;
+    const dP90 = HA_AHOP_KPI.Diet.clusters[curCl.code].p90;
+    const ptTxt = (hAtt.PT || 0) > 0 ? `${ptP90}${T('週', 'w')}` : T('無門診', 'None');
+    const otTxt = (hAtt.OT || 0) > 0 ? `${otP90}${T('週', 'w')}` : T('無門診', 'None');
+    const dTxt = (hAtt.Diet || 0) > 0 ? `${dP90}${T('週', 'w')}` : T('無門診', 'None');
+    const box = `<div class="ahop-hosp-box" style="padding:0.6rem 0.75rem;border-radius:0.75rem;background:var(--bg-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:0.35rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+        <span class="mono" style="font-size:0.64rem;font-weight:800;color:var(--accent-teal);">${T('專職醫療輪候 (AHOP P90)', 'Allied Health (AHOP P90)')}</span>
+        <span class="mono" style="font-size:0.62rem;color:var(--text-muted);">FY ${HA_AHOP_FY}: ${(hAtt.total || 0).toLocaleString()}</span>
+      </div>
+      <div class="mono" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.35rem;font-size:0.66rem;">
+        <div><span style="color:var(--text-muted);">PT:</span> <strong style="color:${(hAtt.PT || 0) > 0 ? ahopWaitColor('PT', ptP90) : 'var(--text-muted)'};">${ptTxt}</strong></div>
+        <div><span style="color:var(--text-muted);">OT:</span> <strong style="color:${(hAtt.OT || 0) > 0 ? ahopWaitColor('OT', otP90) : 'var(--text-muted)'};">${otTxt}</strong></div>
+        <div><span style="color:var(--text-muted);">Diet:</span> <strong style="color:${(hAtt.Diet || 0) > 0 ? ahopWaitColor('Diet', dP90) : 'var(--text-muted)'};">${dTxt}</strong></div>
+      </div>
+      ${buildOtherAhopChips(hAtt, !!hAtt.hydro)}
+      <button type="button" onclick="state.ahopExpanded['${curCl.code}']=true;renderAhopPanel();document.getElementById('haAlliedHealthPanel')?.scrollIntoView({behavior:'smooth'});" style="align-self:flex-start;border:none;background:transparent;color:var(--accent-primary);font-size:0.67rem;font-weight:700;cursor:pointer;padding:0;margin-top:0.1rem;">
+        ${T('查看專職醫療輪候明細 ↓', 'View Allied Health Details ↓')}
+      </button>
+    </div>`;
+    const btns = card.querySelectorAll('button.ddi-trigger-btn');
+    const bottomBtn = btns.length ? btns[btns.length - 1] : null;
+    if (bottomBtn) bottomBtn.insertAdjacentHTML('beforebegin', box);
+    else card.insertAdjacentHTML('beforeend', box);
+  }
+
+  if (state.haMapMetric === 'ahop' && _L_MAPS.ha && typeof L !== 'undefined') {
+    const activeDisc = state.ahopDisc === 'ALL' ? 'PT' : (state.ahopDisc || 'PT');
+    const discObj = HA_AHOP_KPI[activeDisc] || HA_AHOP_KPI.PT;
+    const inst = _L_MAPS.ha;
+    inst.markersLayer.clearLayers();
+    HA_CLUSTERS_DETAIL.forEach(c => {
+      const w = discObj.clusters[c.code];
+      c.hospitals.forEach(h => {
+        const ll = HA_HOSP_LATLON[h.code];
+        if (!ll) return;
+        const att = HA_AHOP_HOSPITALS[h.code]?.[activeDisc] || 0;
+        const sel = state.haSelectedHosp === h.code;
+        const col = att === 0 ? '#94a3b8' : ahopWaitColor(activeDisc, w.p90);
+        const rad = Math.max(7, Math.min(14, 6 + h.beds / 280));
+        const m = L.circleMarker(ll, {
+          radius: rad,
+          color: sel ? '#0f172a' : '#ffffff',
+          weight: sel ? 3 : 2,
+          fillColor: col,
+          fillOpacity: 0.92
+        }).addTo(inst.markersLayer);
+        const ahLine = att > 0
+          ? `<br/><strong style="color:${col};">${T(discObj.shortZh, discObj.en)} P90: ${w.p90}${T('週', 'w')}</strong> · FY ${HA_AHOP_FY}: ${att.toLocaleString()}`
+          : `<br/><span style="color:#94a3b8;">${T(`不設${discObj.shortZh}門診`, `No ${discObj.en} OP clinic`)}</span>`;
+        m.bindTooltip(`<strong>${h.code}</strong> · ${T(h.zh, h.en)}${ahLine}`, { direction: 'top', offset: [0, -6] });
+        m.on('click', () => {
+          state.haSelectedHosp = h.code;
+          state.haExpanded[c.code] = true;
+          state.ahopExpanded[c.code] = true;
+          renderHaMapDashboard();
+        });
+      });
+    });
+
+    const leg = host.querySelector('.map-canvas-box > div:last-child');
+    if (leg) {
+      const [tLow, tMid, tHigh] = activeDisc === 'PT' ? ['<25w', '25–34w', '≥35w'] : ['<15w', '15–19w', '≥20w'];
+      leg.innerHTML = `
+        <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#059669;margin-right:4px;"></i>${tLow} ${T('較短', 'Short')}</span>
+        <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#d97706;margin-right:4px;"></i>${tMid} ${T('偏長', 'Moderate')}</span>
+        <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#e11d48;margin-right:4px;"></i>${tHigh} ${T('較長', 'Extended')}</span>
+        <span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#94a3b8;margin-right:4px;"></i>${T('無該科門診', 'No OP Clinic')}</span>`;
+    }
+  }
+};
+
+/* One-time startup refresh of AHOP attendance snapshot from repo-cached ./data/live-data.json */
+async function syncAhopSnapshot() {
+  try {
+    const r = await fetch('./data/live-data.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j || !j.ahop) return;
+    const a = j.ahop;
+    if (a.financialYear) HA_AHOP_FY = a.financialYear;
+    if (a.overall) {
+      ['PT', 'OT', 'Diet'].forEach(k => {
+        if (typeof a.overall[k] === 'number') HA_AHOP_KPI[k].overall.attnd = a.overall[k];
+      });
+    }
+    if (a.clusters) {
+      Object.entries(a.clusters).forEach(([code, vals]) => {
+        if (HA_AHOP_CLUSTER_ATTND[code]) Object.assign(HA_AHOP_CLUSTER_ATTND[code], vals);
+      });
+    }
+    if (a.hospitals) {
+      Object.entries(a.hospitals).forEach(([code, vals]) => {
+        if (HA_AHOP_HOSPITALS[code]) Object.assign(HA_AHOP_HOSPITALS[code], vals);
+      });
+    }
+    if (state.hospReg === 'hk') {
+      renderAhopPanel();
+      if (state.haMapMetric === 'ahop') renderHaMapDashboard();
+    }
+  } catch (e) {}
+}
+
+const _origSelectHospReg85 = selectHospReg;
+selectHospReg = function (r) {
+  _origSelectHospReg85(r);
+  renderAhopPanel();
+};
+
+const _origBootstrapV85 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV85();
+  renderAhopPanel();
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO85_VERSION} · ALLIED HEALTH & LIVE EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO85_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO85_VERSION} · Live Clinical, SOPC & Allied Health Atlas`;
+  const footStrong = document.querySelector('.app-footer strong');
+  if (footStrong) footStrong.textContent = `MediAtlas Pro ${PRO85_VERSION}`;
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(syncAhopSnapshot, 220);
+});
+</script>
+
+<script>
 (function () {
   let _rt = null;
   const onResize = () => {
@@ -7123,15 +7733,16 @@ bootstrapV7 = function () {
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       const vt = document.querySelector('.version-tag');
-      if (vt) vt.textContent = 'MEDIATLAS PRO 8.4 · RESPONSIVE & LIVE EDITION';
+      if (vt) vt.textContent = 'MEDIATLAS PRO 8.5 · ALLIED HEALTH & LIVE EDITION';
       const bt = document.querySelector('.brand-title span');
-      if (bt) bt.textContent = 'MediAtlas 8.4';
-      document.title = 'MediAtlas Pro 8.4 · Responsive Live Clinical Atlas';
+      if (bt) bt.textContent = 'MediAtlas 8.5';
+      document.title = 'MediAtlas Pro 8.5 · Live Clinical, SOPC & Allied Health Atlas';
       const fs = document.querySelector('.app-footer strong');
-      if (fs) fs.textContent = 'MediAtlas Pro 8.4';
+      if (fs) fs.textContent = 'MediAtlas Pro 8.5';
     }, 60);
   });
 })();
 </script>
 </body>
 </html>
+

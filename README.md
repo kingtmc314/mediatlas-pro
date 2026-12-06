@@ -1,4 +1,4 @@
-# MediAtlas Pro 8.4 · Clinical, Geospatial & Actuarial Edition
+# MediAtlas Pro 8.5 · Clinical, Geospatial & Allied Health Edition
 
 An interactive bilingual (**繁體中文 / English**) clinical anatomy, pharmacology, epidemiology, public hospital analytics, and critical-illness reference web application.
 
@@ -100,3 +100,10 @@ mediatlas-pro/
 - **Mobile (`≤ 640px`)**: Zero horizontal overflow, compact single-row header with touch-friendly controls, scrollable 6-tab pill navigation, 3-column 11-system anatomy grid, 270px Leaflet maps, compact A&E horizontal bar grid, and full-width drawers/modals.
 - **Tablet (`641–1279px`)**: 4–6 column anatomy tile grid, 2-column Visual CI dashboard, 330px Leaflet maps, and scrollable tablet tab bar.
 - **Desktop (`≥ 1280px`)**: Single-line 6-tab clinical navigation bar, 3-column Visual CI dashboard, 370px Leaflet maps, and automatic map resize/orientation re-invalidation.
+
+
+## Allied Health Services Waiting Times (v8.5)
+- **Official HA KPI Waiting Times (`AOM-P2175`, Report No. 71, Jul 2025 – Jun 2026)**: Tracks P1 (≤2 weeks), P2 (≤8 weeks), and Routine 90th-percentile (P90) waiting times across all **7 HA clusters** for **Physiotherapy** (HA P90: 33 wks), **Occupational Therapy** (HA P90: 18 wks), and **Dietetics** (HA P90: 16 wks).
+- **Per-Hospital Outpatient Availability & Attendance Volumes (`ahop-attnd-en.json`, FY 2025-26)**: Aggregates HA Open Data via `scripts/fetch_live_data.py` into `data/live-data.json` for all **20 public hospitals**, showing verified clinic availability and FY 2025-26 outpatient attendances across Physiotherapy, Occupational Therapy, Dietetics, Speech Therapy, Podiatry, Clinical Psychology, Prosthetics & Orthotics, and Audiology.
+- **Hydrotherapy Pool Directory & Interactive Map Integration**: Flags HA-designated hospitals with physiotherapy hydrotherapy pools (`Content_ID=10071`), adds an **Allied Health (AHOP)** metric toggle and hospital card summary to the 20-hospital Leaflet map dashboard, and supports **HA Go BookHA** referral guidance.
+
