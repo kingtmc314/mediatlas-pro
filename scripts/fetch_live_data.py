@@ -11,6 +11,10 @@ from datetime import datetime, timezone
 AED_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json"
 SOPC_URL = "https://www.ha.org.hk/opendata/sop/sop-waiting-time-en.json"
 AHOP_ATTND_URL = "https://www.ha.org.hk/opendata/ahop-attnd-en.json"
+ELECTIVE_URLS = {
+    "cataract": "https://www.ha.org.hk/opendata/electivesurgery/elective-cataract-surgery-en.json",
+    "tjr": "https://www.ha.org.hk/opendata/electivesurgery/elective-total-joint-replacement-surgery-en.json",
+}
 
 HOSP_CODE_MAP = {
     "Alice Ho Miu Ling Nethersole Hospital": "AHNH",
@@ -137,6 +141,13 @@ def main():
     except Exception as exc:
         print(f"Warning: failed to fetch AHOP data from {AHOP_ATTND_URL}: {exc}", file=sys.stderr)
 
+    elective = {}
+    for key, url in ELECTIVE_URLS.items():
+        try:
+            elective[key] = fetch_json(url)
+        except Exception as exc:
+            print(f"Warning: failed to fetch elective surgery {key}: {exc}", file=sys.stderr)
+
     aed_by_code = {}
     for row in aed_raw.get("waitTime", []):
         code = HOSP_CODE_MAP.get(row.get("hospName", "").strip())
@@ -167,6 +178,8 @@ def main():
             "haAhopAttendances": AHOP_ATTND_URL,
         },
     }
+    if elective:
+        out["electiveSurgery"] = elective
     if ahop_summary is not None:
         out["ahop"] = ahop_summary
     elif os.path.exists("data/live-data.json"):

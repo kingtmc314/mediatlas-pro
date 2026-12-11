@@ -107,3 +107,6 @@ mediatlas-pro/
 - **Per-Hospital Outpatient Availability & Attendance Volumes (`ahop-attnd-en.json`, FY 2025-26)**: Aggregates HA Open Data via `scripts/fetch_live_data.py` into `data/live-data.json` for all **20 public hospitals**, showing verified clinic availability and FY 2025-26 outpatient attendances across Physiotherapy, Occupational Therapy, Dietetics, Speech Therapy, Podiatry, Clinical Psychology, Prosthetics & Orthotics, and Audiology.
 - **Hydrotherapy Pool Directory & Interactive Map Integration**: Flags HA-designated hospitals with physiotherapy hydrotherapy pools (`Content_ID=10071`), adds an **Allied Health (AHOP)** metric toggle and hospital card summary to the 20-hospital Leaflet map dashboard, and supports **HA Go BookHA** referral guidance.
 
+
+## v8.6 – Surgery Fees & Waiting Times
+Tab 7 compares HA public fees (2026 reform) and waiting times with historical bill medians across 13 private hospitals for ~28 procedures; `scripts/fetch_live_data.py` now also stores HA elective cataract / joint-replacement waiting data.

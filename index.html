@@ -7720,6 +7720,278 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script>
+/* ==========================================================================
+   MEDIATLAS PRO 8.6 · SURGERY FEES & WAITING TIMES: PUBLIC (HA) vs 13 PRIVATE HOSPITALS
+   - HA Open Data elective surgery (Cataract, Total Joint Replacement), 2025-10 – 2026-09
+   - HA KPI Report No. 71 (Jul 2025 – Jun 2026); HA Fees & Charges effective 1 Jan 2026
+   - Private hospital bill medians (50th pct, HK$): hospital-published historical bill
+     statistics compiled by Bowtie / HongKongCard (2025-26). Reference only, NOT a quotation.
+   ========================================================================== */
+const PRO86_VERSION = '8.6';
+const SG_HOSP = {
+  HKSH:['養和醫院','HK Sanatorium','HKI'], GHK:['港怡醫院','Gleneagles HK','HKI'], SPH:["聖保祿醫院","St. Paul's",'HKI'],
+  HKAH_SR:['港安醫院—司徒拔道','Adventist – Stubbs Rd','HKI'], CH:['嘉諾撒醫院','Canossa','HKI'], MIH:['明德國際醫院','Matilda','HKI'],
+  HKBH:['香港浸信會醫院','HK Baptist','KLN'], STH:['聖德肋撒醫院','St. Teresa\'s','KLN'], EH:['播道醫院','Evangel','KLN'],
+  PBH:['寶血醫院','Precious Blood','KLN'], CUHKMC:['香港中文大學醫院','CUHK Medical Centre','NT'], UH:['仁安醫院','Union','NT'],
+  HKAH_TW:['港安醫院—荃灣','Adventist – Tsuen Wan','NT']
+};
+const SG_REGION_COLOR = { HKI: '#0284c7', KLN: '#d97706', NT: '#059669' };
+/* Daily rates (HK$, Bowtie Mar 2026): [day, standard, semi, private, ICU] */
+const SG_ROOMS = {
+  HKSH:['640 (5h)','1,350–1,650','2,930–3,950','4,700–23,000','9,900–28,800'], GHK:['650–5,600','1,000–1,200','2,100–3,250','4,600–10,800','9,000'],
+  SPH:['400–2,000','760–900','1,380–1,480','3,800–11,000','4,800–5,800'], HKAH_SR:['500–2,300','900','2,300–2,800','3,400–9,000','10,000'],
+  CH:['N/A','800–1,300','2,600–2,800','4,200–10,300','6,800'], MIH:['550–2,250','1,100','2,300','4,500–6,500','4,000–9,000'],
+  HKBH:['680','850–1,200','1,900–2,320','3,880–4,780','10,700'], STH:['250–500','300–800','1,000–1,750','2,100–15,300','3,300–70,000'],
+  EH:['470–830','830–1,020','1,280–1,920','2,350','N/A'], PBH:['460–1,300','850','1,280–1,850','2,350','N/A'],
+  CUHKMC:['480','1,000','1,500–2,500','3,600–4,800','6,000–30,000'], UH:['560','600–950','1,080–2,000','2,500–8,000','3,000'],
+  HKAH_TW:['N/A','300–1,250','N/A','1,600–4,000','2,500']
+};
+const SG_SPECS = [
+  ['all','全部專科','All'], ['eye','眼科','Eye'], ['gi','消化及內視鏡','GI & Endoscopy'], ['ortho','骨科','Orthopaedics'],
+  ['og','婦科','Gynaecology'], ['uro','泌尿外科','Urology'], ['chest','胸肺科','Chest'], ['ent','耳鼻喉及甲狀腺','ENT & Thyroid'],
+  ['breast','乳腺外科','Breast'], ['onco','腫瘤','Oncology']
+];
+/* mode: 'in' inpatient / 'day' day case. los = typical public inpatient days (estimate). vhis: 小型/中型/大型/複雜 (approx.) */
+const SG_PROCS = [
+  { id:'cataract', sp:'eye', zh:'白內障手術 (超聲乳化+人工晶體)', en:'Cataract Phaco + IOL', vhis:['中型','Intermediate'], mode:'day', los:0, wait:'cataract',
+    ppmi:['進階人工晶體 (多焦點/散光) 屬自費項目，約 HK$3,000–18,000','Premium multifocal/toric IOL is self-financed (≈ HK$3,000–18,000)'],
+    p:{ GHK:23800, HKBH:23800, STH:25693, SPH:30250, CUHKMC:33770, HKSH:46740 } },
+  { id:'colo', sp:'gi', zh:'大腸鏡 (日間)', en:'Colonoscopy (day case)', vhis:['小型','Minor'], mode:'day', los:0, wait:'sopc',
+    p:{ STH:18973, CUHKMC:19250, HKBH:20619, GHK:20980, SPH:21536, HKSH:24680, HKAH_SR:31320 } },
+  { id:'colo_in', sp:'gi', zh:'大腸鏡 (住院)', en:'Colonoscopy (inpatient)', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:11714, EH:21098, CUHKMC:24738, HKBH:26922, GHK:27101, SPH:27173, STH:27309, CH:32085, HKSH:32109, HKAH_TW:36102, HKAH_SR:62449 } },
+  { id:'ogd', sp:'gi', zh:'胃鏡 (住院)', en:'Gastroscopy / OGD (inpatient)', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:8075, CH:18630, STH:34454, CUHKMC:34716, HKSH:36377, SPH:37609, HKBH:37969, HKAH_TW:41558, HKAH_SR:53878 } },
+  { id:'ogdcolo', sp:'gi', zh:'胃鏡+大腸鏡 (住院)', en:'OGD + Colonoscopy (inpatient)', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:10987, CUHKMC:39664, STH:47643, SPH:48043, HKBH:50023, HKSH:53422, HKAH_TW:53792, CH:55545, MIH:60853, HKAH_SR:70415 } },
+  { id:'hem', sp:'gi', zh:'痔瘡切除', en:'Haemorrhoidectomy', vhis:['中型','Intermediate'], mode:'in', los:2, wait:'sopc',
+    p:{ PBH:38501, STH:42417, EH:42498, UH:44040, GHK:46494, SPH:49935, HKBH:50163, CUHKMC:55716, HKAH_TW:57359, HKSH:58136, MIH:59459, CH:61892, HKAH_SR:79987 } },
+  { id:'chole', sp:'gi', zh:'腹腔鏡膽囊切除', en:'Laparoscopic Cholecystectomy', vhis:['大型','Major'], mode:'in', los:3, wait:'sopc',
+    p:{ EH:87800, SPH:91039, STH:92680, CUHKMC:95688, UH:97010, HKBH:97093, GHK:99500, PBH:108957, HKSH:116362, CH:122704, HKAH_TW:130111, MIH:152793, HKAH_SR:153794 } },
+  { id:'hernia', sp:'gi', zh:'腹腔鏡疝氣 (小腸氣) 修補', en:'Laparoscopic Hernia Repair', vhis:['大型','Major'], mode:'in', los:2, wait:'sopc',
+    p:{ PBH:62088, HKAH_TW:71548, MIH:75212, CUHKMC:75746, EH:77635, SPH:81323, STH:82226, HKBH:82278, GHK:89165, HKSH:95715, CH:118319, HKAH_SR:119217 } },
+  { id:'colectomy', sp:'onco', zh:'腹腔鏡結腸/大腸切除', en:'Laparoscopic Colectomy', vhis:['複雜','Complex'], mode:'in', los:7, wait:'crc',
+    p:{ EH:172255, STH:193341, HKAH_TW:195089, HKSH:213039, GHK:215643, SPH:224091, HKBH:242402, CUHKMC:246645, UH:251570, HKAH_SR:257992 } },
+  { id:'histo', sp:'onco', zh:'肝癌超聲波組織碎化 (Histotripsy, 港人價)', en:'Histotripsy – liver tumour (HK resident rate)', vhis:['複雜','Complex'], mode:'in', los:2, wait:'sopc',
+    p:{ CUHKMC:256000, GHK:258000, HKSH:260000 } },
+  { id:'tkr', sp:'ortho', zh:'全膝/全髖關節置換 (公立輪候)', en:'Total Knee / Hip Replacement (public wait)', vhis:['複雜','Complex'], mode:'in', los:5, wait:'tjr',
+    ppmi:['人工關節屬自費/部分資助項目，可申請撒瑪利亞基金','Joint prosthesis is self-financed / partly subsidised; Samaritan Fund may apply'], p:{} },
+  { id:'knee_arth', sp:'ortho', zh:'膝關節內視鏡', en:'Knee Arthroscopy', vhis:['大型','Major'], mode:'in', los:1, wait:'sopc',
+    p:{ STH:77211, SPH:81011, EH:81837, GHK:83771, HKBH:84144, CH:88630, UH:95970, HKAH_TW:97947, HKSH:100756, PBH:106356, HKAH_SR:150723 } },
+  { id:'lami', sp:'ortho', zh:'椎板切除 / 脊椎減壓', en:'Laminectomy / Spinal Decompression', vhis:['複雜','Complex'], mode:'in', los:5, wait:'sopc',
+    ppmi:['脊椎植入物可能屬自費項目','Spinal implants may be self-financed'],
+    p:{ PBH:121031, STH:142963, MIH:168704, HKAH_TW:185442, CH:192142, SPH:199536, HKBH:203421, CUHKMC:214145, HKSH:274359, HKAH_SR:343775 } },
+  { id:'orif_u', sp:'ortho', zh:'上肢骨折開復位內固定', en:'Fracture ORIF – upper limb', vhis:['大型','Major'], mode:'in', los:3, wait:'sopc',
+    p:{ UH:68560, PBH:69490, EH:92815, STH:97315, HKBH:109145, HKAH_TW:114794, CH:116958, SPH:119733, GHK:122700, HKAH_SR:127287, MIH:132072, CUHKMC:133230, HKSH:161727 } },
+  { id:'orif_l', sp:'ortho', zh:'下肢骨折開復位內固定', en:'Fracture ORIF – lower limb', vhis:['大型','Major'], mode:'in', los:5, wait:'hipfx',
+    p:{ PBH:82160, EH:89488, GHK:105849, STH:107955, HKBH:110462, HKAH_SR:124659, CH:130035, HKAH_TW:131790, CUHKMC:133169, MIH:152123, HKSH:189003 } },
+  { id:'carpal', sp:'ortho', zh:'腕管鬆解術', en:'Carpal Tunnel Release', vhis:['中型','Intermediate'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:29577, STH:37133, HKBH:39258, CH:41411, MIH:42445, EH:45225, SPH:46201, HKAH_TW:53649, HKSH:77356 } },
+  { id:'trigger', sp:'ortho', zh:'彈弓指鬆解術', en:'Trigger Finger Release', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:14897, CH:25622, STH:27889, HKBH:34092, SPH:43307, HKSH:58423 } },
+  { id:'hyst_l', sp:'og', zh:'腹腔鏡子宮切除', en:'Laparoscopic Hysterectomy', vhis:['大型','Major'], mode:'in', los:3, wait:'sopc',
+    p:{ MIH:109793, EH:122439, STH:124861, UH:156420, HKAH_TW:169196, GHK:172231, SPH:183634, CUHKMC:184049, HKSH:199832, CH:207471 } },
+  { id:'hyst_o', sp:'og', zh:'開腹子宮切除', en:'Open Hysterectomy', vhis:['大型','Major'], mode:'in', los:5, wait:'sopc',
+    p:{ MIH:68201, EH:77260, CH:133313, HKAH_TW:146920, HKBH:148499, SPH:151011, CUHKMC:158414, GHK:167723, HKAH_SR:187506, HKSH:205516 } },
+  { id:'ovcyst', sp:'og', zh:'腹腔鏡卵巢囊腫切除', en:'Laparoscopic Ovarian Cystectomy', vhis:['大型','Major'], mode:'in', los:2, wait:'sopc',
+    p:{ STH:93988, CH:98057, UH:99300, EH:102537, PBH:103115, HKBH:103376, CUHKMC:112730, MIH:117718, SPH:118024, HKSH:130609, HKAH_TW:133843, HKAH_SR:143201 } },
+  { id:'cysto', sp:'uro', zh:'膀胱鏡檢查', en:'Cystoscopy', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:15024, EH:23116, CH:25099, STH:26133, HKBH:33780, CUHKMC:34500, HKSH:51258, HKAH_TW:59141, SPH:62569, HKAH_SR:75580 } },
+  { id:'circ', sp:'uro', zh:'割包皮', en:'Circumcision', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ PBH:26191, EH:28871, STH:31962, SPH:33018, CUHKMC:34481, HKBH:34949, CH:48060, GHK:53193, HKAH_SR:53488, HKSH:55602 } },
+  { id:'turp', sp:'uro', zh:'經尿道前列腺切除 (TURP, 公立輪候)', en:'TURP / BPH surgery (public wait)', vhis:['大型','Major'], mode:'in', los:3, wait:'bph', p:{} },
+  { id:'bronch', sp:'chest', zh:'支氣管鏡', en:'Bronchoscopy', vhis:['小型','Minor'], mode:'in', los:1, wait:'sopc',
+    p:{ STH:37318, SPH:50627, CH:55269, CUHKMC:58162, GHK:63720, HKSH:64725, HKBH:72750, HKAH_TW:92019, HKAH_SR:95945 } },
+  { id:'tonsil', sp:'ent', zh:'扁桃腺切除', en:'Tonsillectomy', vhis:['中型','Intermediate'], mode:'in', los:2, wait:'sopc',
+    p:{ STH:62477, SPH:63414, GHK:65551, UH:65790, HKBH:66613, CUHKMC:66667, PBH:69389, HKAH_SR:69634, CH:76675, HKSH:78513, HKAH_TW:106684, EH:112556 } },
+  { id:'thy_t', sp:'ent', zh:'全甲狀腺切除', en:'Total Thyroidectomy', vhis:['大型','Major'], mode:'in', los:3, wait:'sopc',
+    p:{ PBH:117933, EH:136121, STH:145440, GHK:146469, HKBH:151312, SPH:156009, CH:165481, HKSH:221472, MIH:328231 } },
+  { id:'thy_h', sp:'ent', zh:'半甲狀腺切除', en:'Hemithyroidectomy', vhis:['大型','Major'], mode:'in', los:2, wait:'sopc',
+    p:{ EH:76643, HKAH_TW:80386, HKAH_SR:97084, STH:99275, PBH:99954, SPH:101840, HKBH:103580, CUHKMC:109138, CH:119448, GHK:127637, HKSH:145038, MIH:207813 } },
+  { id:'lump', sp:'breast', zh:'乳房腫瘤切除', en:'Breast Lumpectomy / Tumour Excision', vhis:['中型','Intermediate'], mode:'in', los:1, wait:'breast',
+    p:{ PBH:37242, EH:55272, STH:59651, MIH:61067, CH:62652, HKBH:66771, HKAH_TW:70732, CUHKMC:71170, SPH:76746, HKSH:96693, GHK:100626, HKAH_SR:132280 } }
+];
+/* HA public cluster waiting data. cataract/tjr: [performed, median months, P90 months, waitlist]. */
+const SG_CL = { HKEC:['港島東','HK East'], HKWC:['港島西','HK West'], KCC:['九龍中','Kowloon Central'], KEC:['九龍東','Kowloon East'], KWC:['九龍西','Kowloon West'], NTEC:['新界東','NT East'], NTWC:['新界西','NT West'] };
+const SG_WAIT = {
+  cataract: { unit:'m', asAt:'2026-09-30', period:'2025-10-01 – 2026-09-30', src:'HA Open Data – elective-cataract-surgery',
+    d:{ HKEC:[3502,16,27,8907], HKWC:[4227,7,11,3133], KCC:[6392,20,24,11206], KEC:[3399,26,30,9747], KWC:[2941,12,47,11785], NTEC:[5081,12,28,10314], NTWC:[3716,19,32,11969] }, total:67061 },
+  tjr: { unit:'m', asAt:'2026-09-30', period:'2025-10-01 – 2026-09-30', src:'HA Open Data – elective-total-joint-replacement-surgery',
+    d:{ HKEC:[520,12,84,1559], HKWC:[682,31,53,2731], KCC:[886,44,63,5719], KEC:[680,36,43,3363], KWC:[878,49,75,5562], NTEC:[881,28,64,8185], NTWC:[583,7,70,4562] }, total:31681 },
+  bph: { unit:'%', label:['TURP/前列腺手術 P1 ≤2個月 達標率 / P2 ≤12個月 達標率','BPH surgery P1 ≤2m / P2 ≤12m target achievement'], src:'HA KPI Report No. 71 (Jul 2025–Jun 2026)',
+    d:{ HKEC:[82.6,94.1], HKWC:[66.7,98.7], KCC:[51.6,75.6], KEC:[73.4,93.8], KWC:[48.2,98.5], NTEC:[81.8,73.3], NTWC:[95.8,100] }, overall:[72.0,89.4] },
+  hipfx: { unit:'%', label:['髖部骨折 A&E 後 2 日內手術 達標率','Hip fracture surgery ≤2 days after A&E'], src:'HA KPI Report No. 71',
+    d:{ HKEC:[56.3], HKWC:[94.1], KCC:[46.0], KEC:[53.7], KWC:[64.8], NTEC:[68.4], NTWC:[57.7] }, overall:[60.4] },
+  crc: { unit:'d', label:['大腸癌首次治療 P90 (日, 2025)','Colorectal cancer first treatment P90 (days, 2025)'], src:'HA KPI Report No. 71',
+    d:{ HKEC:[75], HKWC:[108], KCC:[100], KEC:[73], KWC:[99], NTEC:[95], NTWC:[67] }, overall:[92] },
+  breast: { unit:'d', label:['乳癌首次治療 P90 (日, 2025；僅適用於癌症個案)','Breast cancer first treatment P90 (days, 2025; cancer cases only)'], src:'HA KPI Report No. 71',
+    d:{ HKEC:[56], HKWC:[70], KCC:[80], KEC:[54], KWC:[85], NTEC:[104], NTWC:[70] }, overall:[78] }
+};
+const SG_FMT = n => 'HK$' + Math.round(n).toLocaleString('en-US');
+state.sgSpec = state.sgSpec || 'all';
+state.sgProc = state.sgProc || 'cataract';
+state.sgQuery = state.sgQuery || '';
+state.sgRegion = state.sgRegion || 'all';
+state.sgPub = state.sgPub || 'eligible';
+
+function sgStats(proc) {
+  const arr = Object.entries(proc.p).sort((a, b) => a[1] - b[1]);
+  if (!arr.length) return null;
+  const v = arr.map(x => x[1]);
+  const mid = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+  return { arr, min: v[0], max: v[v.length - 1], med: mid };
+}
+function sgPublicCost(proc) {
+  if (proc.mode === 'day') return { elig: 250, nep: 7400, eligTxt: 'HK$250 (日間手術)', nepTxt: proc.id === 'cataract' ? 'HK$950 (眼科日間)' : 'HK$7,400' , nep2: proc.id === 'cataract' ? 950 : 7400 };
+  const d = Math.max(proc.los, 1);
+  return { elig: 300 * d, nep: 7400 * d, nep2: 7400 * d };
+}
+function sgWaitHtml(proc) {
+  const w = SG_WAIT[proc.wait];
+  if (!w) {
+    return `<p style="font-size:0.78rem;color:var(--text-secondary);margin:0;">${T('此手術沒有 HA 公開的逐項輪候統計。一般須先經專科門診 (SOPC) 輪候 (見 Tab 4 之 SOPC 輪候時間)，再按臨床緩急排期手術。','HA does not publish a per-procedure waiting time for this surgery. Patients first wait for a specialist outpatient (SOPC) appointment (see SOPC waits in Tab 4), then are scheduled by clinical priority.')}</p>`;
+  }
+  const rows = Object.keys(SG_CL).map(k => {
+    const x = w.d[k];
+    let cells;
+    if (w.unit === 'm') {
+      const pct = Math.min(100, x[2] / 90 * 100), pm = Math.min(100, x[1] / 90 * 100);
+      cells = `<div style="flex:1;position:relative;height:14px;background:var(--bg-subtle);border-radius:7px;overflow:hidden;"><div style="position:absolute;inset:0 auto 0 0;width:${pct}%;background:#fbbf24;opacity:.55;"></div><div style="position:absolute;inset:0 auto 0 0;width:${pm}%;background:#0284c7;"></div></div><span class="mono" style="width:150px;font-size:0.7rem;">${T('中位', 'Med')} ${x[1]}${T('月', 'm')} · P90 ${x[2]}${T('月', 'm')} · ${T('候診', 'WL')} ${x[3].toLocaleString()}</span>`;
+    } else {
+      const v = x[0], max = w.unit === '%' ? 100 : 130;
+      const extra = x[1] !== undefined ? ` / ${x[1]}%` : '';
+      cells = `<div style="flex:1;height:14px;background:var(--bg-subtle);border-radius:7px;overflow:hidden;"><div style="width:${Math.min(100, v / max * 100)}%;height:100%;background:${w.unit === '%' ? '#059669' : '#d97706'};"></div></div><span class="mono" style="width:150px;font-size:0.7rem;">${v}${w.unit === '%' ? '%' : T(' 日', ' days')}${extra}</span>`;
+    }
+    return `<div style="display:flex;align-items:center;gap:0.5rem;margin:3px 0;"><span style="width:70px;font-size:0.72rem;font-weight:600;">${T(SG_CL[k][0], SG_CL[k][1])}</span>${cells}</div>`;
+  }).join('');
+  const head = w.unit === 'm'
+    ? `${T('全港輪候總數', 'HA total waitlist')} <b>${w.total.toLocaleString()}</b> (${w.asAt}) · <span style="color:#0284c7;">■</span> ${T('中位數', 'median')} <span style="color:#d97706;">■</span> P90 · ${w.period}`
+    : T(w.label[0], w.label[1]) + (w.overall ? ` · ${T('全港', 'Overall')} <b>${w.overall.join('% / ')}${w.unit === '%' ? '%' : ''}</b>` : '');
+  return `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:4px;">${head}</div>${rows}<div class="mono" style="font-size:0.62rem;color:var(--text-muted);margin-top:4px;">${T('來源', 'Source')}: ${w.src}</div>`;
+}
+function sgPriceBars(proc) {
+  const st = sgStats(proc);
+  if (!st) return `<p style="font-size:0.78rem;color:var(--text-muted);">${T('私家醫院沒有公開的標準化帳單統計，須向各醫院索取報價 (包套/手術費/麻醉/植入物)。','No standardised private-hospital bill statistics are published for this procedure; request itemised quotations (package / surgeon / anaesthetist / implants).')}</p>`;
+  const list = st.arr.filter(([c]) => state.sgRegion === 'all' || SG_HOSP[c][2] === state.sgRegion);
+  const bars = list.map(([c, v]) => {
+    const h = SG_HOSP[c];
+    return `<div style="display:flex;align-items:center;gap:0.5rem;margin:3px 0;"><span style="width:118px;font-size:0.72rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${h[1]}">${T(h[0], h[1])}</span><div style="flex:1;height:15px;background:var(--bg-subtle);border-radius:7px;overflow:hidden;"><div style="width:${v / st.max * 100}%;height:100%;background:${SG_REGION_COLOR[h[2]]};"></div></div><span class="mono" style="width:82px;text-align:right;font-size:0.72rem;">${SG_FMT(v)}</span></div>`;
+  }).join('');
+  const missing = Object.keys(SG_HOSP).filter(c => proc.p[c] === undefined).map(c => T(SG_HOSP[c][0], SG_HOSP[c][1])).join('、');
+  return bars + `<p style="font-size:0.66rem;color:var(--text-muted);margin:6px 0 0;">${T('未有公開統計 / 須個別報價', 'No published statistic / quote required')} (${13 - st.arr.length}): ${missing || '—'}</p>`;
+}
+
+function renderSurgerySection() {
+  const sec = document.getElementById('sec-surgery');
+  if (!sec) return;
+  const q = state.sgQuery.trim().toLowerCase();
+  const procs = SG_PROCS.filter(p => (state.sgSpec === 'all' || p.sp === state.sgSpec) && (!q || (p.zh + ' ' + p.en).toLowerCase().includes(q)));
+  if (!SG_PROCS.find(p => p.id === state.sgProc)) state.sgProc = SG_PROCS[0].id;
+  const cur = SG_PROCS.find(p => p.id === state.sgProc);
+  const st = sgStats(cur), pc = sgPublicCost(cur);
+  const specBtns = SG_SPECS.map(([k, zh, en]) => `<button type="button" class="seg-btn ${state.sgSpec === k ? 'active' : ''}" style="font-size:0.7rem;" onclick="state.sgSpec='${k}';renderSurgerySection()">${T(zh, en)}</button>`).join('');
+  const procList = procs.map(p => `<button type="button" class="seg-btn ${p.id === state.sgProc ? 'active' : ''}" style="font-size:0.72rem;" onclick="state.sgProc='${p.id}';renderSurgerySection()">${T(p.zh, p.en)}</button>`).join('') || `<span style="font-size:0.75rem;color:var(--text-muted);">${T('找不到手術', 'No matching procedure')}</span>`;
+  const regBtns = [['all', '全部', 'All'], ['HKI', '港島', 'HK Island'], ['KLN', '九龍', 'Kowloon'], ['NT', '新界', 'NT']]
+    .map(([k, zh, en]) => `<button type="button" class="seg-btn ${state.sgRegion === k ? 'active' : ''}" style="font-size:0.68rem;" onclick="state.sgRegion='${k}';renderSurgerySection()">${T(zh, en)}</button>`).join('');
+  const pubCost = state.sgPub === 'eligible' ? pc.elig : pc.nep2;
+  const pubTxt = state.sgPub === 'eligible'
+    ? `${SG_FMT(pc.elig)}${cur.mode === 'day' ? '' : ` (${T('約', '≈')}${Math.max(cur.los, 1)}${T('日 × $300', ' days × $300')})`}`
+    : `${SG_FMT(pc.nep2)}${cur.mode === 'day' ? '' : ` (${Math.max(cur.los, 1)}${T('日 × $7,400', ' days × $7,400')})`}`;
+  const cmp = st ? `<div style="font-size:0.74rem;color:var(--text-secondary);margin-top:6px;">${T('私家最低 / 中位 / 最高', 'Private lowest / median / highest')}: <b>${SG_FMT(st.min)}</b> / <b>${SG_FMT(st.med)}</b> / <b>${SG_FMT(st.max)}</b> · ${T('中位數約為公立 (HKID) 的', 'median ≈')} <b>${(st.med / pc.elig).toFixed(0)}×</b> ${T('', 'of public (HKID)')}</div>` : '';
+  const roomRows = Object.keys(SG_HOSP).filter(c => state.sgRegion === 'all' || SG_HOSP[c][2] === state.sgRegion).map(c => `<tr><td style="font-weight:600;">${T(SG_HOSP[c][0], SG_HOSP[c][1])}<span class="mono" style="color:${SG_REGION_COLOR[SG_HOSP[c][2]]};font-size:0.62rem;"> ${SG_HOSP[c][2]}</span></td>${SG_ROOMS[c].map(x => `<td class="mono">${x}</td>`).join('')}</tr>`).join('');
+  const box = 'background:var(--bg-panel);border:1px solid var(--border-subtle);border-radius:14px;padding:0.9rem;box-shadow:var(--shadow-panel);';
+  sec.innerHTML = `
+    <div style="${box}">
+      <h2 style="margin:0 0 4px;font-size:1.05rem;">${T('手術收費與公私比較', 'Surgery Fees: Public vs Private')}</h2>
+      <p style="font-size:0.74rem;color:var(--text-muted);margin:0 0 8px;">${T('公立：醫管局 2026 年 1 月 1 日新收費 (HKID 持有人)＋官方輪候數據；私家：13 間私家醫院歷史帳單中位數 (HK$)，只供參考，並非報價。','Public: HA fees effective 1 Jan 2026 (HKID holders) + official waiting data. Private: historical bill medians (HK$) across 13 private hospitals — reference only, not a quotation.')}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${specBtns}</div>
+      <input type="search" value="${state.sgQuery.replace(/"/g, '&quot;')}" placeholder="${T('搜尋手術…', 'Search procedure…')}" oninput="state.sgQuery=this.value;renderSurgerySection();const i=document.querySelector('#sec-surgery input[type=search]');i.focus();i.setSelectionRange(i.value.length,i.value.length)" style="width:100%;box-sizing:border-box;padding:0.45rem 0.6rem;border:1px solid var(--border-main);border-radius:8px;background:var(--bg-input);color:var(--text-main);font-size:0.8rem;margin-bottom:6px;">
+      <div style="display:flex;flex-wrap:wrap;gap:4px;">${procList}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0.8rem;margin-top:0.8rem;">
+      <div style="${box}border-top:4px solid #0284c7;">
+        <h3 style="margin:0;font-size:0.95rem;">${T(cur.zh, cur.en)}</h3>
+        <div style="font-size:0.7rem;color:var(--text-muted);margin:2px 0 8px;">VHIS ${T('分類', 'class')}: ${T(cur.vhis[0], cur.vhis[1])} · ${cur.mode === 'day' ? T('日間手術', 'Day case') : T('住院 (公立典型約 ' + Math.max(cur.los, 1) + ' 日，為估算)', 'Inpatient (public typical ≈ ' + Math.max(cur.los, 1) + ' days, estimate)')}</div>
+        <div style="display:flex;gap:4px;margin-bottom:6px;">
+          <button type="button" class="seg-btn ${state.sgPub === 'eligible' ? 'active' : ''}" style="font-size:0.68rem;" onclick="state.sgPub='eligible';renderSurgerySection()">${T('公立 · 香港居民 (HKID)', 'Public · HKID holder')}</button>
+          <button type="button" class="seg-btn ${state.sgPub === 'nep' ? 'active' : ''}" style="font-size:0.68rem;" onclick="state.sgPub='nep';renderSurgerySection()">${T('公立 · 非符合資格人士', 'Public · Non-eligible')}</button>
+        </div>
+        <div style="font-size:1.35rem;font-weight:800;color:#0284c7;">${pubTxt}</div>
+        <div style="font-size:0.7rem;color:var(--text-muted);">${T('公立估算費用 (不含自費項目)；HKID 每年上限 HK$10,000', 'Estimated public fee (excl. self-financed items); HKID annual cap HK$10,000')}</div>
+        ${cur.ppmi ? `<div style="font-size:0.72rem;margin-top:6px;color:#b45309;">⚠ ${T(cur.ppmi[0], cur.ppmi[1])}</div>` : ''}
+        <div style="margin-top:8px;border-top:1px dashed var(--border-main);padding-top:8px;">
+          <div style="font-size:0.74rem;font-weight:700;margin-bottom:4px;">${T('公立輪候 (按聯網)', 'Public waiting (by cluster)')}</div>${sgWaitHtml(cur)}
+        </div>
+      </div>
+      <div style="${box}border-top:4px solid #d97706;">
+        <h3 style="margin:0 0 6px;font-size:0.95rem;">${T('13 間私家醫院比較', '13 Private Hospitals')} ${st ? `<span style="font-size:0.68rem;font-weight:500;color:var(--text-muted);">(${st.arr.length} ${T('間有數據', 'with data')})</span>` : ''}</h3>
+        <div style="display:flex;gap:4px;margin-bottom:6px;">${regBtns}</div>
+        ${sgPriceBars(cur)}${cmp}
+        <div class="mono" style="font-size:0.62rem;color:var(--text-muted);margin-top:6px;">${T('數字為醫院歷史帳單中位數 (含手術、住院、藥物等)，不包括主診醫生可能另收之費用差異。', 'Figures are historical bill medians (surgery, stay, drugs); surgeon-specific variance applies. Source: Bowtie / HongKongCard compilations of hospital-published statistics, 2025-26.')}</div>
+      </div>
+    </div>
+    <div style="${box}margin-top:0.8rem;overflow-x:auto;">
+      <h3 style="margin:0 0 6px;font-size:0.95rem;">${T('私家醫院每日房租 (HK$, 2026)', 'Private Hospital Daily Room Rates (HK$, 2026)')}</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:0.72rem;min-width:620px;">
+        <thead><tr style="text-align:left;color:var(--text-muted);"><th>${T('醫院', 'Hospital')}</th><th>${T('日間', 'Day')}</th><th>${T('標準', 'Standard')}</th><th>${T('半private', 'Semi-private')}</th><th>${T('私家', 'Private')}</th><th>ICU</th></tr></thead>
+        <tbody>${roomRows}</tbody>
+      </table>
+      <div class="mono" style="font-size:0.62rem;color:var(--text-muted);margin-top:4px;">Source: Bowtie compilation of hospital websites (Mar 2026).</div>
+    </div>
+    <div style="${box}margin-top:0.8rem;">
+      <h3 style="margin:0 0 6px;font-size:0.95rem;">${T('醫管局 2026 收費速查 (2026 年 1 月 1 日起)', 'HA Fees Quick Reference (from 1 Jan 2026)')}</h3>
+      <ul style="margin:0;padding-left:1.1rem;font-size:0.76rem;line-height:1.6;">
+        <li>${T('HKID 持有人：急症住院 HK$300/日、日間手術 HK$250、專科門診 HK$250/次、普通科 HK$150/次、急症室 HK$400 (危殆/危急免費)。','HKID holders: acute inpatient HK$300/day, day procedure HK$250, SOPC HK$250/visit, family medicine HK$150/visit, A&E HK$400 (critical/emergency free).')}</li>
+        <li>${T('每年封頂 HK$10,000 (不計自費藥物/植入物)。自費項目如心臟支架、特殊人工晶體、人工關節可申請撒瑪利亞基金/關愛基金。','Annual cap HK$10,000 (excl. self-financed drugs/implants). Samaritan Fund / Community Care Fund may help with stents, premium IOLs, joint prostheses.')}</li>
+        <li>${T('非符合資格人士：住院 HK$7,400/日、ICU HK$35,600/日、日間手術 HK$7,400 (眼科日間 HK$950)。','Non-eligible persons: inpatient HK$7,400/day, ICU HK$35,600/day, day procedure HK$7,400 (ophthalmic day HK$950).')}</li>
+        <li>${T('私家醫院需留意：醫生費、麻醉師費、手術室費、植入物及醫保 (VHIS) 自付額可能分開收費。','Private hospitals: surgeon, anaesthetist, OT, implants and insurance (VHIS) co-pay may be billed separately.')}</li>
+      </ul>
+      <div class="mono" style="font-size:0.62rem;color:var(--text-muted);margin-top:4px;">Source: ha.org.hk fees & charges; info.gov.hk 25 Mar 2025. ${T('本頁僅供參考，不構成醫療或財務意見。','For reference only; not medical or financial advice.')}</div>
+    </div>`;
+}
+
+const _origSwitchTab86 = switchTab;
+switchTab = function (tabId) {
+  _origSwitchTab86(tabId);
+  document.getElementById('sec-surgery')?.classList.toggle('hidden', tabId !== 'surgery');
+  document.getElementById('tab-surgery')?.classList.toggle('active', tabId === 'surgery');
+  document.getElementById('mtab-surgery')?.classList.toggle('active', tabId === 'surgery');
+  if (tabId === 'surgery') renderSurgerySection();
+};
+
+const _origBootstrapV86 = bootstrapV7;
+bootstrapV7 = function () {
+  _origBootstrapV86();
+  const lbl = '7. 手術收費與公私比較';
+  const dNav = document.querySelector('.desktop-nav');
+  if (dNav && !document.getElementById('tab-surgery')) dNav.insertAdjacentHTML('beforeend', `<button type="button" id="tab-surgery" class="nav-btn" onclick="switchTab('surgery')" data-i18n="tabSurgery">${lbl}</button>`);
+  const mNav = document.querySelector('.mobile-nav');
+  if (mNav && !document.getElementById('mtab-surgery')) mNav.insertAdjacentHTML('beforeend', `<button type="button" id="mtab-surgery" class="nav-btn" onclick="switchTab('surgery')" data-i18n="tabSurgery">${lbl}</button>`);
+  const ci = document.getElementById('sec-ci');
+  if (ci && !document.getElementById('sec-surgery')) {
+    const s = document.createElement('section');
+    s.id = 'sec-surgery'; s.className = 'section-stack hidden';
+    ci.insertAdjacentElement('afterend', s);
+  }
+  if (I18N.zh) I18N.zh.tabSurgery = '7. 手術收費與公私比較';
+  if (I18N.en) I18N.en.tabSurgery = '7. Surgery Fees & Wait';
+  applyI18nStatic();
+  if (state.tab === 'surgery') renderSurgerySection();
+  const vt = document.querySelector('.version-tag');
+  if (vt) vt.textContent = `MEDIATLAS PRO ${PRO86_VERSION} · SURGERY FEES & LIVE EDITION`;
+  const bt = document.querySelector('.brand-title span');
+  if (bt) bt.textContent = `MediAtlas ${PRO86_VERSION}`;
+  document.title = `MediAtlas Pro ${PRO86_VERSION} · Surgery Fees, Waiting Times & Clinical Atlas`;
+  const fs = document.querySelector('.app-footer strong');
+  if (fs) fs.textContent = `MediAtlas Pro ${PRO86_VERSION}`;
+};
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => { bootstrapV7(); }, 100);
+  setTimeout(() => { const vt = document.querySelector('.version-tag'); if (vt) vt.textContent = `MEDIATLAS PRO ${PRO86_VERSION} · SURGERY FEES & LIVE EDITION`; const bt = document.querySelector('.brand-title span'); if (bt) bt.textContent = `MediAtlas ${PRO86_VERSION}`; const fs = document.querySelector('.app-footer strong'); if (fs) fs.textContent = `MediAtlas Pro ${PRO86_VERSION}`; document.title = `MediAtlas Pro ${PRO86_VERSION} · Surgery Fees, Waiting Times & Clinical Atlas`; }, 120);
+});
+</script>
+
+<script>
 (function () {
   let _rt = null;
   const onResize = () => {
@@ -7733,12 +8005,12 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       const vt = document.querySelector('.version-tag');
-      if (vt) vt.textContent = 'MEDIATLAS PRO 8.5 · ALLIED HEALTH & LIVE EDITION';
+      if (vt) vt.textContent = 'MEDIATLAS PRO 8.6 · SURGERY FEES & LIVE EDITION';
       const bt = document.querySelector('.brand-title span');
-      if (bt) bt.textContent = 'MediAtlas 8.5';
-      document.title = 'MediAtlas Pro 8.5 · Live Clinical, SOPC & Allied Health Atlas';
+      if (bt) bt.textContent = 'MediAtlas 8.6';
+      document.title = 'MediAtlas Pro 8.6 · Surgery Fees, Waiting Times & Clinical Atlas';
       const fs = document.querySelector('.app-footer strong');
-      if (fs) fs.textContent = 'MediAtlas Pro 8.5';
+      if (fs) fs.textContent = 'MediAtlas Pro 8.6';
     }, 60);
   });
 })();
